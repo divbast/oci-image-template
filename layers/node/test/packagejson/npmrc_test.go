@@ -13,7 +13,7 @@ import (
 // npmrcSafe are the keys of the app's .npmrc that are let through as they
 // are, each harmless for the build's install, pnpm fetch and pnpm install
 // --offline --frozen-lockfile --ignore-scripts --ignore-pnpmfile, with
-// why. They are the ones Seerr's own file has had:
+// why. They are the ones projects' own files commonly have:
 //   - engine-strict makes pnpm refuse a Node that a package's engines.node
 //     does not admit, which can only stop the install.
 var npmrcSafe = map[string]bool{"engine-strict": true}
@@ -103,13 +103,13 @@ func TestNpmrc(t *testing.T) {
 	}
 }
 
-// TestNpmrcPass checks the .npmrc Seerr has had passes: v3.5.2's, and the
+// TestNpmrcPass checks a common .npmrc passes: engine-strict alone, and the
 // same with comments and blank lines.
 func TestNpmrcPass(t *testing.T) {
 	t.Parallel()
 
 	for name, text := range map[string]string{
-		"v3.5.2":                "engine-strict=true\n",
+		"engine-strict alone":   "engine-strict=true\n",
 		"comments and spaces":   "# pnpm\n; npm's comment\n\n  engine-strict = true  \n",
 		"no final newline":      "engine-strict=true",
 		"engine-strict off too": "engine-strict=false\n",
@@ -133,14 +133,14 @@ func TestNpmrcFail(t *testing.T) {
 		"scripts on":           {"engine-strict=true\nignore-scripts=false\n", ".npmrc sets ignore-scripts"},
 		"pre and post scripts": {"enable-pre-post-scripts=true\n", ".npmrc sets enable-pre-post-scripts"},
 		"another registry":     {"registry=https://example.test/\n", ".npmrc sets registry"},
-		"a scope's registry":   {"@seerr:registry=https://example.test/\n", ".npmrc sets @seerr:registry"},
+		"a scope's registry":   {"@acme:registry=https://example.test/\n", ".npmrc sets @acme:registry"},
 		"a registry's token":   {"//example.test/:_authToken=x\n", ".npmrc sets //example.test/:_authToken"},
 		"a pnpmfile":           {"pnpmfile=hooks.cjs\n", ".npmrc sets pnpmfile"},
 		"a global pnpmfile":    {"global-pnpmfile=hooks.cjs\n", ".npmrc sets global-pnpmfile"},
 		"another pnpm":         {"manage-package-manager-versions=true\n", ".npmrc sets manage-package-manager-versions"},
 		"pmOnFail":             {"pm-on-fail=download\n", ".npmrc sets pm-on-fail"},
 		"an unknown key":       {"node-linker=hoisted\n", ".npmrc sets node-linker, which this test does not know"},
-		"a section":            {"[seerr]\nengine-strict=true\n", "a line it cannot read"},
+		"a section":            {"[acme]\nengine-strict=true\n", "a line it cannot read"},
 		"no value":             {"engine-strict\n", "a line it cannot read"},
 		"a key twice":          {"engine-strict=true\nengine-strict=false\n", "engine-strict appears twice"},
 	} {

@@ -10,17 +10,22 @@ import (
 	"testing"
 )
 
-// The loader's listing for each of the two modules, as it printed it in
-// seerr-oci-image's tree, by the module's path under /app. sharp's loads
-// libvips from /usr/local/lib/libvips, where that image holds it.
+// vendoredMod is a module whose libraries the image keeps in a folder of
+// its own, vendored, as seerr-oci-image keeps the libvips carrier's.
+const vendoredMod = "node_modules/.pnpm/vendored@1.0.0/node_modules/vendored/build/Release/vendored.node"
+
+// The loader's listing for each of the two modules, by the module's path
+// under /app: bcrypt's as the runtime's loader printed it in
+// seerr-oci-image's tree, and the vendored module's of the same shape.
 var listings = map[string]string{
-	bcryptMod: "list-bcrypt.txt",
-	sharpMod:  "list-sharp.txt",
+	bcryptMod:   "list-bcrypt.txt",
+	vendoredMod: "list-vendored.txt",
 }
 
-// libvips is the folder outside the runtime's own that sharp's listing
-// loads libraries from, which check-runtime is told to allow.
-const libvips = "/usr/local/lib/libvips"
+// vendored is the folder outside the runtime's own that the vendored
+// module's listing loads libraries from, which check-runtime is told to
+// allow.
+const vendored = "/usr/local/lib/vendored"
 
 // recorded is testdata/runtime's file name.
 func recorded(t *testing.T, name string) string {
@@ -78,20 +83,20 @@ func checkRuntime(t *testing.T, args ...string) result {
 }
 
 // TestCheckRuntimePasses checks the image's tree passes, bcrypt loading
-// the runtime's libraries and sharp the carrier's too, from the folder
-// it is told to allow; as it does with an empty line in a listing, which
-// names nothing.
+// the runtime's libraries and the vendored module its own too, from the
+// folder it is told to allow; as it does with an empty line in a listing,
+// which names nothing.
 func TestCheckRuntimePasses(t *testing.T) {
 	t.Parallel()
 	r := checkRuntime(t, runtimeTree(t, func(l map[string]string) {
 		l[bcryptMod] = strings.Replace(l[bcryptMod], "\n", "\n\n", 1)
-	}), libvips)
+	}), vendored)
 	if r.code != 0 {
 		t.Fatalf("exit %d, want 0; stderr:\n%s", r.code, r.stderr)
 	}
 	for _, want := range []string{
 		"/app/" + bcryptMod + " loads 4 libraries, from /lib/aarch64-linux-gnu",
-		"/app/" + sharpMod + " loads 20 libraries, from /usr/local/lib/libvips /lib/aarch64-linux-gnu",
+		"/app/" + vendoredMod + " loads 7 libraries, from /usr/local/lib/vendored /lib/aarch64-linux-gnu",
 	} {
 		if !strings.Contains(r.stdout, want) {
 			t.Errorf("stdout does not say %q:\n%s", want, r.stdout)
@@ -113,39 +118,38 @@ func TestCheckRuntime(t *testing.T) {
 		dirs []string
 		want string
 	}{
-		// What the loader printed with libzstd, which libtiff needs, left
-		// out.
+		// What the loader prints for a library the image does not ship
 		"a library not shipped": {
 			edit: func(l map[string]string) {
-				l[sharpMod] = "exit 127\n/app/" + sharpMod + ": error while loading shared libraries: libzstd.so.1: cannot open shared object file: No such file or directory\n"
+				l[vendoredMod] = "exit 127\n/app/" + vendoredMod + ": error while loading shared libraries: libzstd.so.1: cannot open shared object file: No such file or directory\n"
 			},
-			dirs: []string{libvips},
-			want: "the runtime's loader cannot load /app/" + sharpMod + ": /app/" + sharpMod + ": error while loading shared libraries: libzstd.so.1",
+			dirs: []string{vendored},
+			want: "the runtime's loader cannot load /app/" + vendoredMod + ": /app/" + vendoredMod + ": error while loading shared libraries: libzstd.so.1",
 		},
 		"a folder not allowed": {
 			edit: func(map[string]string) {},
-			want: "loads libvips-cpp.so.42 from /usr/local/lib/libvips/libvips-cpp.so.42, outside",
+			want: "loads libvendored.so.1 from /usr/local/lib/vendored/libvendored.so.1, outside",
 		},
 		"a library from the build's /opt": {
 			edit: func(l map[string]string) {
-				l[sharpMod] = strings.ReplaceAll(l[sharpMod], "/usr/local/lib/libvips/libvips.so.42", "/opt/libvips/lib/libvips.so.42")
+				l[vendoredMod] = strings.ReplaceAll(l[vendoredMod], "/usr/local/lib/vendored/libvendored-dep.so.2", "/opt/vendored/lib/libvendored-dep.so.2")
 			},
-			dirs: []string{libvips},
-			want: "loads libvips.so.42 from /opt/libvips/lib/libvips.so.42, outside",
+			dirs: []string{vendored},
+			want: "loads libvendored-dep.so.2 from /opt/vendored/lib/libvendored-dep.so.2, outside",
 		},
 		// An allowed folder is a folder, not a prefix of a name
 		"a folder whose name begins as an allowed one": {
 			edit: func(l map[string]string) {
-				l[sharpMod] = strings.ReplaceAll(l[sharpMod], "/usr/local/lib/libvips/libvips.so.42", "/usr/local/lib/libvips2/libvips.so.42")
+				l[vendoredMod] = strings.ReplaceAll(l[vendoredMod], "/usr/local/lib/vendored/libvendored-dep.so.2", "/usr/local/lib/vendored2/libvendored-dep.so.2")
 			},
-			dirs: []string{libvips},
-			want: "loads libvips.so.42 from /usr/local/lib/libvips2/libvips.so.42, outside",
+			dirs: []string{vendored},
+			want: "loads libvendored-dep.so.2 from /usr/local/lib/vendored2/libvendored-dep.so.2, outside",
 		},
 		"a library bundled under /app": {
 			edit: func(l map[string]string) {
 				l[bcryptMod] = strings.Replace(l[bcryptMod], "/lib/aarch64-linux-gnu/libstdc++.so.6", "/app/lib/libstdc++.so.6", 1)
 			},
-			dirs: []string{libvips},
+			dirs: []string{vendored},
 			want: "bcrypt_lib.node loads libstdc++.so.6 from /app/lib/libstdc++.so.6, outside",
 		},
 		"no module": {
@@ -157,7 +161,7 @@ func TestCheckRuntime(t *testing.T) {
 			edit: func(l map[string]string) {
 				l["node_modules/x/lib/libx.so.1"] = "exit 127\n/app/node_modules/x/lib/libx.so.1: error while loading shared libraries: liby.so.1: cannot open shared object file: No such file or directory\n"
 			},
-			dirs: []string{libvips},
+			dirs: []string{vendored},
 			want: "cannot load /app/node_modules/x/lib/libx.so.1",
 		},
 		// What glibc's loader prints for a symbol version a library lacks,
@@ -166,14 +170,14 @@ func TestCheckRuntime(t *testing.T) {
 			edit: func(l map[string]string) {
 				l[bcryptMod] += "\t/app/" + bcryptMod + ": /lib/aarch64-linux-gnu/libstdc++.so.6: version `GLIBCXX_3.4.34' not found (required by /app/" + bcryptMod + ")\n"
 			},
-			dirs: []string{libvips},
+			dirs: []string{vendored},
 			want: "printed a line that names no library found: \t/app/" + bcryptMod + ": /lib/aarch64-linux-gnu/libstdc++.so.6: version `GLIBCXX_3.4.34' not found",
 		},
 		"a library not found": {
 			edit: func(l map[string]string) {
 				l[bcryptMod] = strings.Replace(l[bcryptMod], "=> /lib/aarch64-linux-gnu/libstdc++.so.6", "=> not found", 1)
 			},
-			dirs: []string{libvips},
+			dirs: []string{vendored},
 			want: "loads libstdc++.so.6 from not found, outside",
 		},
 	} {
@@ -197,7 +201,7 @@ func TestCheckRuntime(t *testing.T) {
 		t.Errorf("modules that are not ELF: exit %d, stderr:\n%s", r.code, r.stderr)
 	}
 	root = runtimeTree(t, func(map[string]string) {})
-	if r := checkRuntime(t, root, "usr/local/lib/libvips"); r.code != 2 {
+	if r := checkRuntime(t, root, "usr/local/lib/vendored"); r.code != 2 {
 		t.Errorf("a relative folder to allow: exit %d, want 2; stderr:\n%s", r.code, r.stderr)
 	}
 	write(t, under(root, "usr/bin/node"), "Program Headers:\n  LOAD 0x000000\n")

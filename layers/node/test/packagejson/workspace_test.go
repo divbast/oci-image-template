@@ -15,8 +15,8 @@ import (
 // safeKeys are the top-level keys of pnpm-workspace.yaml that are let
 // through as they are, each harmless for the build's install, which is
 // pnpm fetch and pnpm install --offline --frozen-lockfile --ignore-scripts
-// --ignore-pnpmfile. They are the ones Seerr's own file has, on its
-// pnpm 11 branch (9925daef), which seerr-oci-image reads:
+// --ignore-pnpmfile. They are the ones a pnpm 11 project's file commonly
+// has, as samplePnpm11 below does:
 //   - overrides changes how dependencies resolve, and the lockfile records
 //     the result: --frozen-lockfile refuses a lockfile whose overrides
 //     differ, and every tarball is still checked against the lockfile's
@@ -251,14 +251,14 @@ func pnpmProblems(built []string, pkg *[]string, workspace *string) []string {
 	return problems
 }
 
-// seerrBuilt is what seerr-oci-image's build knows Seerr builds, at
-// v3.5.2: real settings, which the cases below read.
-var seerrBuilt = []string{"@swc/core", "bcrypt", "cypress", "sharp", "sqlite3"}
+// sampleBuilt is what a sample app's build knows its package.json lets
+// build: three packages with native modules, which the build builds
+// itself, and two whose install scripts it needs nothing of.
+var sampleBuilt = []string{"@swc/core", "bcrypt", "cypress", "sharp", "sqlite3"}
 
-// seerrPnpm11 is shaped as Seerr's own pnpm-workspace.yaml on its pnpm 11
-// branch (9925daef): the keys, the quoting and the build map as it has
-// them.
-const seerrPnpm11 = `overrides:
+// samplePnpm11 is shaped as a pnpm 11 project's pnpm-workspace.yaml:
+// overrides, engineStrict and the build map, quoted as pnpm writes them.
+const samplePnpm11 = `overrides:
   sqlite3>node-gyp: 8.4.1
   '@types/express-session': 1.18.2
   '@types/react': 19.2.14
@@ -273,29 +273,29 @@ allowBuilds:
   unrs-resolver: false
 `
 
-// TestPnpmSettingsPass checks the settings Seerr has had pass, given
-// what seerr-oci-image builds: v3.5.2's, with the list in package.json
-// and no pnpm-workspace.yaml, and its pnpm 11 branch's, with the list in
+// TestPnpmSettingsPass checks the settings a sample app may have pass,
+// given what its build builds: pnpm 10's, with the list in package.json
+// and no pnpm-workspace.yaml, and pnpm 11's, with the list in
 // pnpm-workspace.yaml alone, or in both where they agree; and pnpm 10's
 // list form there. The demo's, an empty list in package.json, passes
 // given that the build builds nothing.
 func TestPnpmSettingsPass(t *testing.T) {
 	t.Parallel()
-	five := slices.Clone(seerrBuilt)
-	ws := seerrPnpm11
+	five := slices.Clone(sampleBuilt)
+	ws := samplePnpm11
 	pnpm10 := "# a comment\nonlyBuiltDependencies:\n  - '@swc/core'\n  - bcrypt\n  - cypress  # the binary is never fetched\n  - sharp\n  - sqlite3\nengineStrict: true\n"
 	for name, c := range map[string]struct {
 		pkg       *[]string
 		workspace *string
 	}{
-		"v3.5.2: package.json alone":           {&five, nil},
+		"pnpm 10: package.json alone":          {&five, nil},
 		"pnpm 11: pnpm-workspace.yaml alone":   {nil, &ws},
 		"both, agreeing":                       {&five, &ws},
 		"pnpm 10's list in the workspace file": {nil, &pnpm10},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			if p := pnpmProblems(seerrBuilt, c.pkg, c.workspace); p != nil {
+			if p := pnpmProblems(sampleBuilt, c.pkg, c.workspace); p != nil {
 				t.Errorf("problems:\n%s", strings.Join(p, "\n"))
 			}
 		})
@@ -324,37 +324,37 @@ func TestPnpmSettingsDemo(t *testing.T) {
 // build takes unread fails, naming the key or package.
 func TestPnpmSettingsFail(t *testing.T) {
 	t.Parallel()
-	five := slices.Clone(seerrBuilt)
+	five := slices.Clone(sampleBuilt)
 	four := []string{"@swc/core", "bcrypt", "cypress", "sharp"}
 	for name, c := range map[string]struct {
 		pkg       *[]string
 		workspace string
 		want      string
 	}{
-		"configDependencies": {nil, seerrPnpm11 + "configDependencies:\n  my-hooks: 1.0.0+sha512-abc\n", "pnpm-workspace.yaml sets configDependencies"},
+		"configDependencies": {nil, samplePnpm11 + "configDependencies:\n  my-hooks: 1.0.0+sha512-abc\n", "pnpm-workspace.yaml sets configDependencies"},
 		"an extra allowed build": {
-			nil, strings.Replace(seerrPnpm11, "  sqlite3: true\n", "  sqlite3: true\n  esbuild: true\n", 1),
+			nil, strings.Replace(samplePnpm11, "  sqlite3: true\n", "  sqlite3: true\n  esbuild: true\n", 1),
 			"pnpm-workspace.yaml's allowBuilds adds esbuild",
 		},
-		"a dropped build":        {nil, strings.Replace(seerrPnpm11, "  sharp: true\n", "  sharp: false\n", 1), "allowBuilds no longer names sharp"},
-		"an unknown key":         {nil, seerrPnpm11 + "nodeLinker: hoisted\n", "pnpm-workspace.yaml sets nodeLinker, which this test does not know"},
-		"a pnpmfile":             {nil, seerrPnpm11 + "pnpmfile: hooks/pnpmfile.cjs\n", "pnpm-workspace.yaml sets pnpmfile"},
-		"all builds allowed":     {nil, seerrPnpm11 + "dangerouslyAllowAllBuilds: true\n", "sets dangerouslyAllowAllBuilds"},
-		"a build neither way":    {nil, strings.Replace(seerrPnpm11, "  bcrypt: true\n", "  bcrypt: maybe\n", 1), `gives bcrypt "maybe"`},
-		"a versioned approval":   {nil, strings.Replace(seerrPnpm11, "  sqlite3: true\n", "  sqlite3@6.0.1: true\n", 1), "allowBuilds adds sqlite3@6.0.1"},
-		"the two disagree":       {&four, seerrPnpm11, "package.json's pnpm.onlyBuiltDependencies no longer names sqlite3"},
-		"package.json disagrees": {&five, strings.Replace(seerrPnpm11, "  cypress: true\n", "", 1), "allowBuilds no longer names cypress"},
+		"a dropped build":        {nil, strings.Replace(samplePnpm11, "  sharp: true\n", "  sharp: false\n", 1), "allowBuilds no longer names sharp"},
+		"an unknown key":         {nil, samplePnpm11 + "nodeLinker: hoisted\n", "pnpm-workspace.yaml sets nodeLinker, which this test does not know"},
+		"a pnpmfile":             {nil, samplePnpm11 + "pnpmfile: hooks/pnpmfile.cjs\n", "pnpm-workspace.yaml sets pnpmfile"},
+		"all builds allowed":     {nil, samplePnpm11 + "dangerouslyAllowAllBuilds: true\n", "sets dangerouslyAllowAllBuilds"},
+		"a build neither way":    {nil, strings.Replace(samplePnpm11, "  bcrypt: true\n", "  bcrypt: maybe\n", 1), `gives bcrypt "maybe"`},
+		"a versioned approval":   {nil, strings.Replace(samplePnpm11, "  sqlite3: true\n", "  sqlite3@6.0.1: true\n", 1), "allowBuilds adds sqlite3@6.0.1"},
+		"the two disagree":       {&four, samplePnpm11, "package.json's pnpm.onlyBuiltDependencies no longer names sqlite3"},
+		"package.json disagrees": {&five, strings.Replace(samplePnpm11, "  cypress: true\n", "", 1), "allowBuilds no longer names cypress"},
 		"a flow map":             {nil, "allowBuilds: {bcrypt: true}\n", "a value it cannot read"},
 		"an anchor":              {nil, "overrides: &o\n  a: 1\n", "a value it cannot read"},
 		"nesting deeper":         {nil, "overrides:\n  a:\n    b: 1\n", "not a list item or a key: value pair"},
 		"a tab":                  {nil, "overrides:\n\ta: 1\n", "has a tab"},
-		"a key twice":            {nil, seerrPnpm11 + "engineStrict: false\n", "engineStrict appears twice"},
+		"a key twice":            {nil, samplePnpm11 + "engineStrict: false\n", "engineStrict appears twice"},
 		"no list anywhere":       {nil, "engineStrict: true\n", "neither package.json's pnpm.onlyBuiltDependencies nor pnpm-workspace.yaml"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			ws := c.workspace
-			p := pnpmProblems(seerrBuilt, c.pkg, &ws)
+			p := pnpmProblems(sampleBuilt, c.pkg, &ws)
 			if !slices.ContainsFunc(p, func(s string) bool { return strings.Contains(s, c.want) }) {
 				t.Errorf("no problem says %q; problems:\n%s", c.want, strings.Join(p, "\n"))
 			}

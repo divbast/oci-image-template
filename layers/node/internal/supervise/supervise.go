@@ -6,11 +6,12 @@
 // collects every process that ends in the container, and exits with the
 // code Node's end means.
 //
-// An app need handle no signal itself. Node's default handler for SIGTERM
-// and SIGINT exits at once, with 128 plus the signal's number, but not as
-// PID 1, where the kernel drops a signal no handler takes: so Node runs as
-// PID 1's child, and Run passes the stop on, to Node alone. An app whose
-// Node starts processes of its own stops them itself, on that SIGTERM.
+// An app need handle no signal itself, though the demo does. Node's
+// default handler for SIGTERM and SIGINT exits at once, with 128 plus the
+// signal's number, but not as PID 1, where the kernel drops a signal no
+// handler takes: so Node runs as PID 1's child, and Run passes the stop
+// on, to Node alone. An app whose Node starts processes of its own stops
+// them itself, on that SIGTERM.
 package supervise
 
 import (
@@ -26,13 +27,14 @@ import (
 
 // StopBound is how long Node has to end after the SIGTERM before Run
 // kills it: under the engine's default stop timeout of 10 s, since the
-// engine's own SIGKILL would leave Run nothing to say. Node exits on
-// SIGTERM at once, with no shutdown of its own: over Seerr's acceptance
-// suite's 20 stops a run, on arm64, PID 1 exited at most 0.4 s after the
-// stop under Docker, and 0.9 s under rootless Podman, with the suite's
-// other containers busy beside it. 5 s leaves room for a host five times
-// slower than that, or an app's own shutdown, and 5 s for the engine
-// under its default.
+// engine's own SIGKILL would leave Run nothing to say. The demo stops
+// taking connections on SIGTERM and exits 0 once the ones it is answering
+// are done; an app with no handler of its own, as Seerr, exits at once,
+// on Node's default one. Over Seerr's acceptance suite's 20 stops a run,
+// on arm64, PID 1 exited at most 0.4 s after the stop under Docker, and
+// 0.9 s under rootless Podman, with the suite's other containers busy
+// beside it. 5 s leaves room for a host five times slower than that, or
+// an app's own shutdown, and 5 s for the engine under its default.
 const StopBound = 5 * time.Second
 
 // stopBound is StopBound, which the tests shorten.

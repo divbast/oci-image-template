@@ -7,8 +7,10 @@
 # runtime's loader listing what MODULE loads. Each module under ROOT is a
 # file that begins with ELF's magic on a line of its own, so that
 # check-runtime takes it for one, and then holds the answer itself;
-# testdata/runtime/list-*.txt are what that loader printed for two
-# modules in seerr-oci-image's tree, bcrypt's and sharp's. An answer
+# testdata/runtime/list-bcrypt.txt is what that loader printed for
+# bcrypt's module in seerr-oci-image's tree, and list-vendored.txt the
+# same shape for a module whose libraries the image keeps in a folder of
+# its own. An answer
 # whose first line is "exit N" prints the rest to stderr and exits N, as
 # the loader does on a module it cannot load.
 set -euo pipefail
