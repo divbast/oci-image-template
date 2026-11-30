@@ -61,8 +61,9 @@ ci-checkout:
     git -C .ci checkout -q FETCH_HEAD && rm -rf .ci/bin
 
 # Every lint gate. Needs a running Docker daemon, for docker build --check
-# and the .NET layer's lint, logged in to dhi.io for the .NET and Python
-# layers' images, and the network, for the Python layer's locks
+# and the .NET layer's lint, logged in to dhi.io for the .NET, Python and
+# Node layers' images, and the network, for the Python layer's locks and
+# the Node layer's pnpm pin
 lint:
     {{ just_executable() }} ci-fresh actions-check workflow-audit actionlint shell-lint go-lint go-test reuse-lint app-lint
     layers/php/vendor/bin/phpstan analyse -c layers/php/phpstan.neon --no-progress
@@ -72,6 +73,7 @@ lint:
     {{ just_executable() }} python-lint
     hadolint layers/python/Containerfile
     docker build --check -f layers/python/Containerfile layers/python
+    {{ just_executable() }} node-lint
 
 # The .NET layer's demo, formatted as dotnet format would leave it and built
 # with every warning an error, in the SDK image the layer's backend stage
@@ -99,6 +101,20 @@ dotnet-lint:
 python-lint:
     cd layers/python && ruff format --no-cache --check . && ruff check --no-cache . && ty check .
     go run ./layers/python/cmd/divbast-pins -C layers/python -check
+
+# The Node layer, whole: its Go packages' tests, the PID 1, the pin tool
+# and the build-stage checks' fixture tests among them, under the race
+# detector; ShellCheck and shfmt over its check scripts; hadolint and
+# docker build --check over its Containerfile; then its pnpm pin, which
+# must be the release app/package.json names, with the registry's sha512,
+# as divbast-pins -check finds it against the npm registry
+node-lint:
+    go test -race -count=1 ./layers/node/...
+    shellcheck layers/node/build/*.sh layers/node/build/testdata/runtime/stubs/*.sh
+    shfmt -d layers/node/build
+    hadolint layers/node/Containerfile
+    docker build --check -f layers/node/Containerfile layers/node
+    go run ./layers/node/cmd/divbast-pins -C layers/node -check
 
 # Every gate. Run before committing
 ci:

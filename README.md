@@ -17,7 +17,9 @@ a FrankenPHP app, linted here but not built. A .NET app moves the .NET
 layer, `layers/dotnet`, into place: the same page again, from ASP.NET Core,
 also linted here but not built. A Python app moves the Python layer,
 `layers/python`, into place: the same page from Python's standard
-library, linted here and not built either.
+library, linted here and not built either. A Node app moves the Node
+layer, `layers/node`, into place: the same page from Node's standard
+library, run by a Go PID 1, and likewise linted but not built.
 [Making a new app](#making-a-new-app) lists what to change, in order.
 
 Its publish job rehearses: it runs every step of a real publish against a
@@ -58,6 +60,20 @@ with C or Rust code build from source. The demo needs none. Its health
 probe is a static Go binary on the standard library, built in their Go
 image. All three are pinned by digest, and CI checks Docker's signature
 on each before the lint reads any of them.
+
+The Node layer runs a Node app on Docker Hardened Images' Node 22
+runtime, which holds Node and no shell or package manager, with its
+dependencies installed in their Node `-dev` image by the pnpm its
+`package.json` names, pinned by version and by the registry's sha512:
+fetched by the lockfile's hashes, then installed with no network and no
+install script run. Native modules, which the demo has none of, are
+built there from source against the image's own Node headers, by blocks
+the Containerfile keeps commented until an app enables them. PID 1 is a
+static Go binary on the standard library, `divbast-template`, built in
+their Go image: it checks the `/config` volume, runs Node, passes a stop
+on to it, and is the health probe. All three images are pinned by
+digest, and CI checks Docker's signature on each before the lint reads
+any of them.
 
 ## Container Features
 
@@ -192,8 +208,10 @@ Every input the Containerfile names is pinned by digest: the `golang`
 builder and the distroless runtime. The app is the standard library alone,
 so `go.mod` requires nothing but divbast/ci's harness for its tests. The
 PHP layer's fragment pins the FrankenPHP binary by the digest of
-`ghcr.io/divbast/frankenphp:baikal`, and the .NET layer's Containerfile
-its three Docker Hardened Images by tag and digest.
+`ghcr.io/divbast/frankenphp:baikal`, and the .NET, Python and Node
+layers' Containerfiles their Docker Hardened Images by tag and digest;
+the Node layer's pnpm is pinned by version and sha512, which
+`divbast-pins` writes from the demo's `package.json`.
 
 A pin only moves through a pull request, and
 [Renovate](https://docs.renovatebot.com/) opens those. It runs every
@@ -248,8 +266,9 @@ rulesets, its `renovate` environment and its kill switch. divbast/infra's
 README says how. The copy arrives as one commit, and nothing in it is
 renamed for you. Then, in this order:
 
-0. **Go, PHP, .NET or Python.** Choose once, first, since every step after
-   names the files of one of them. Each of the four deletes `layers/`, so
+0. **Go, PHP, .NET, Python or Node.** Choose once, first, since every
+   step after names the files of one of them. Each of the five deletes
+   `layers/`, so
    `.dockerignore`'s `layers/` line goes too, with its comment, and with
    it the lint and verification of each layer the app does not move. The
    .NET layer's are the justfile's `dotnet-lint` recipe and the three
@@ -257,7 +276,9 @@ renamed for you. Then, in this order:
    `docker build --check` on the layer. The Python layer's are the
    justfile's `python-lint` recipe and the three `lint` lines after those,
    which run it, hadolint and `docker build --check` on that layer, and
-   `mise.toml`'s ruff and ty, with their comment. What `lint`'s comment
+   `mise.toml`'s ruff and ty, with their comment. The Node layer's are
+   the justfile's `node-lint` recipe and the `lint` line after those,
+   which runs it. What `lint`'s comment
    says of the layers, dhi.io and the network goes with them, and so does
    `verify-containerfiles` on `build.yml`'s `check` job, with its comment.
    An app other than a .NET one drops the lines for a local dotnet build's
@@ -291,7 +312,7 @@ renamed for you. Then, in this order:
      [Prowlarr](https://github.com/divbast/prowlarr-oci-image) is the fully
      tested .NET app to follow. The layer's `Containerfile` is a whole one,
      written for the layout this leaves. From the repository's root:
-     1. `git rm -r cmd internal layers/php layers/python Containerfile`.
+     1. `git rm -r cmd internal layers/php layers/python layers/node Containerfile`.
      2. `git mv layers/dotnet/test/* test/`, beside `test/acceptance`.
      3. `git mv layers/dotnet/Containerfile layers/dotnet/cmd layers/dotnet/internal layers/dotnet/src .`
         Then delete the Containerfile's opening comment, on the layer and
@@ -305,7 +326,7 @@ renamed for you. Then, in this order:
         to rename with the module.
      6. In the justfile, delete `composer install` from `setup` and
         PHPStan from its comment, every `lint` line but the first, and
-        the `dotnet-lint` and `python-lint` recipes. The first line's
+        the `dotnet-lint`, `python-lint` and `node-lint` recipes. The first line's
         `app-lint` lints the root Containerfile, now the .NET one, so
         `lint`'s comment says the Docker daemon must be logged in to
         dhi.io for its images.
@@ -328,7 +349,7 @@ renamed for you. Then, in this order:
      [SABnzbd](https://github.com/divbast/sabnzbd-oci-image) is the fully
      tested Python app to follow. The layer's `Containerfile` is a whole
      one, written for the layout this leaves. From the repository's root:
-     1. `git rm -r cmd internal layers/php layers/dotnet Containerfile`.
+     1. `git rm -r cmd internal layers/php layers/dotnet layers/node Containerfile`.
      2. `git mv layers/python/Containerfile layers/python/cmd layers/python/internal layers/python/app layers/python/python layers/python/ruff.toml layers/python/ty.toml .`
         Then delete the Containerfile's opening comment, on the layer and
         this move, which no longer holds.
@@ -341,10 +362,11 @@ renamed for you. Then, in this order:
         rename with the module.
      5. In the justfile, delete `composer install` from `setup` and
         PHPStan from its comment, every `lint` line but the first, and the
-        `dotnet-lint` recipe. In `python-lint`, drop `cd layers/python && `
-        and `-C layers/python`, so it lints the root, and run it from
-        `lint`, after the first line. The first line's `app-lint` lints the
-        root Containerfile, now the Python one, so `lint`'s comment says
+        `dotnet-lint` and `node-lint` recipes. In `python-lint`, drop
+        `cd layers/python && ` and `-C layers/python`, so it lints the
+        root, and run it from `lint`, after the first line. The first
+        line's `app-lint` lints the root Containerfile, now the Python
+        one, so `lint`'s comment says
         the Docker daemon must be logged in to dhi.io for its images, and
         that the lint needs the network, for the locks.
      6. On `build.yml`'s `check` job, delete `php: true` and
@@ -371,6 +393,80 @@ renamed for you. Then, in this order:
         and the bounds move with it, which divbast/ci's Renovate allows. A toolchain pin DHI has since
         deleted fails the build until Renovate's first run moves it.
      10. Give the app's entry in divbast/infra `dhi = true`, which writes
+         the DHI login the workflows pass.
+   - **A Node app** moves `layers/node` into place, over the Go core;
+     [Seerr](https://github.com/divbast/seerr-oci-image) is the fully
+     tested Node app to follow. The layer's `Containerfile` is a whole
+     one, written for the layout this leaves. From the repository's root:
+     1. `git rm -r cmd internal layers/php layers/dotnet layers/python Containerfile`.
+     2. `git mv layers/node/test/* test/`, beside `test/acceptance`.
+     3. `git mv layers/node/Containerfile layers/node/cmd layers/node/internal layers/node/app layers/node/build .`
+        Then delete the Containerfile's opening comment, on the layer and
+        this move, which no longer holds.
+     4. `rm -rf layers`: nothing tracked is left in it, but PHPStan's
+        `vendor/` may be.
+     5. In `cmd/divbast-template/main.go`, drop `/layers/node` from the
+        import paths, which leaves
+        `github.com/divbast/oci-image-template/internal/…` for step 1 to
+        rename with the module.
+     6. In the justfile, delete `composer install` from `setup` and
+        PHPStan from its comment, every `lint` line but the first, and the
+        `dotnet-lint` and `python-lint` recipes. Of `node-lint`, keep only
+        its last line, with `./layers/node` as `.` and no
+        `-C layers/node`, and run it from `lint`, after the first line:
+        the first line's own gates now reach the rest, and its
+        `app-lint` lints the root Containerfile, now the Node one. So
+        `lint`'s comment says the Docker daemon must be logged in to
+        dhi.io for its images, and that the lint needs the network, for
+        the npm registry.
+     7. On `build.yml`'s `check` job, delete `php: true` and
+        `verify-containerfiles`, each with its comment. `dhi-username` and
+        `DHI_TOKEN` stay, since the build reads dhi.io now.
+     8. In `test/acceptance/contract_test.go`, health moves to the app
+        port, beside the page, and the app keeps its state on a volume at
+        `/config`, which PID 1 refuses to start without: delete the
+        `healthPort` constant and `HealthOnly404`, set `HealthPort: 0`
+        and `HealthPath: "/healthz"`, and add a `configDir = "/config"`
+        constant and `Mounts`, a new volume from the engine at
+        `configDir` (`e.Volume`, then `harness.Mount{Source: name,
+        Target: configDir, Volume: true}`), in a `configVolume` helper
+        the other tests share. `binary` becomes PID 1 and the probe,
+        `/usr/local/bin/divbast-template`, which `serverArgv`
+        (`[]string{binary, "serve"}`), `Exec` and `healthCmd` run. Their
+        comments follow.
+     9. In `test/acceptance/serves_test.go`, delete `"/healthz"` from
+        `refused`, and check with `harness.StatusIs` that GET `/healthz`
+        answers 200. There and in `stop_test.go`, give the `RunSpec`
+        `Mounts: []harness.Mount{configVolume(t, e)}`. The comments
+        follow here too.
+     10. In `renovate.json`, add the rule that moves DHI's Node runtime
+         and its `-dev` image in one pull request and holds them at the
+         Node major the app's `engines.node` admits, which
+         `test/packagejson` checks; lift both together:
+
+         ```json
+         {
+           "description": "DHI's Node runtime and its -dev image move together, in one pull request, and stay on Node 22, the major the app's package.json admits in engines.node, which test/packagejson checks. Lift this with the app's engines.node.",
+           "matchDatasources": ["docker"],
+           "matchDepNames": ["dhi.io/node"],
+           "matchCurrentValue": "/^22\\./",
+           "allowedVersions": "/^22\\./",
+           "groupName": "DHI Node",
+           "commitMessagePrefix": "build:"
+         }
+         ```
+
+         pnpm moves only by `go run ./cmd/divbast-pins`, which writes its
+         pin from `package.json`, so the pull request that moves
+         `package.json` runs it as a post-upgrade task, as Seerr's
+         `renovate.json` does for its upstream; with `-package` naming
+         the upstream's `package.json` by its URL at the commit ARG,
+         since an upstream's is never in the repository. An app that
+         enables the native blocks also adds Seerr's manager for the
+         toolchain's DHI packages and its rule that moves
+         `nodejs-22-dev` in the DHI Node group, since the build fails
+         unless the headers are the image's own Node's.
+     11. Give the app's entry in divbast/infra `dhi = true`, which writes
          the DHI login the workflows pass.
 1. **Names.** Pick the app's name, `<app>`: the image will be
    `ghcr.io/divbast/<app>`. Set it in:
@@ -402,6 +498,10 @@ renamed for you. Then, in this order:
      `test/acceptance/contract_test.go`; and the app's tree,
      `/app/template`, as `/app/<app>`, in the Containerfile and
      `serverArgv`;
+   - a Node app's PID 1 and probe, `cmd/divbast-template` and
+     `/usr/local/bin/divbast-template`, as `divbast-<app>`, everywhere
+     it is named: the Containerfile, its messages and
+     `test/acceptance/contract_test.go`;
    - `build.yml`'s `version-arg` and `description`;
    - this README and `CLAUDE.md`.
 2. **The crons.** Give `renovate.yml`, `build.yml`'s daily slot and
@@ -427,9 +527,13 @@ renamed for you. Then, in this order:
    does. One built from an upstream that ships a `requirements.txt` names
    it in `python/requirements.in`, by its one `-r` line at the commit
    `ARG`, and Renovate's post-upgrade task for the upstream runs
-   `go run ./cmd/divbast-pins`, so the locks move with each release. An
-   app that ships
-   the upstream's files adds the upstream's licence to the Containerfile's
+   `go run ./cmd/divbast-pins`, so the locks move with each release. A
+   Node app's replaces the fetch stage's `COPY app/…`, as Seerr's does,
+   and its post-upgrade task runs `go run ./cmd/divbast-pins -package`
+   with the upstream's `package.json` URL, its commit written as the
+   ARG's `${NAME}`, so pnpm moves with each release; `test/packagejson`
+   then reads the upstream's files at that commit, as Seerr's
+   `test/upstream` does. An app that ships the upstream's files adds the upstream's licence to the Containerfile's
    `org.opencontainers.image.licenses` `LABEL`, as `CLAUDE.md` requires.
    Which licence each file in the repository carries is REUSE's to say, by
    its SPDX header, not this README's.
@@ -465,7 +569,17 @@ renamed for you. Then, in this order:
    what that leaves out in `python/pins.txt`, and runs
    `go run ./cmd/divbast-pins`. With no Python of its own left, it also
    drops ruff and ty, `python-lint`'s first line, `ruff.toml` and
-   `ty.toml`.
+   `ty.toml`. A Node app deletes the demo, `app/`, which its fetch stage
+   replaced at step 4; names its entry point in
+   `cmd/divbast-template/main.go`'s `node` and in `serverArgv`'s
+   comment, the files and folders it writes in `/config` in `written`,
+   and what else it reads in the fixed environment and the
+   Containerfile's `ENV`; replaces the probe's two halves with its own;
+   lists in `test/packagejson`'s `builtByApp` the packages its
+   `package.json` lets build; and, for native modules, enables the
+   Containerfile's three native blocks, as their comments say, naming
+   the packages in `NAMES`. Its build, if it has one, goes in a stage of
+   its own where the Containerfile's comment says.
 7. **A PHP app's own binary.** A Go or .NET app skips this. Add the app to
    divbast/frankenphp in one pull request there:
    - `apps/<app>.env`, holding each of `PHP_EXTENSIONS`,
@@ -550,16 +664,20 @@ the last one and before its own daily slot.
 - `just build` builds the image locally, without verifying the images it
   builds from; `just ci-tools && .ci/bin/divbast-verify-images` does, with
   cosign from `mise.toml`, and gh 2.102.0 or newer for a FrankenPHP
-  binary. With `-containerfile layers/dotnet/Containerfile` or
-  `-containerfile layers/python/Containerfile`, and `DHI_USERNAME` and
-  `DHI_TOKEN` set, it verifies that layer's.
+  binary. With `-containerfile` and a layer's Containerfile,
+  `layers/dotnet/Containerfile`, `layers/python/Containerfile` or
+  `layers/node/Containerfile`, and `DHI_USERNAME` and `DHI_TOKEN` set,
+  it verifies that layer's.
 - `just test` builds, then runs the acceptance suite against the image,
   under `ENGINE`, docker unless it says podman.
 - `just lint` runs every lint gate, and needs a running Docker daemon, for
-  `docker build --check`, logged in to dhi.io for the .NET and Python
-  layers' images, which it reads and, for the .NET layer, runs; and the
-  network, since `python-lint` checks the Python layer's locks against
-  PyPI. `python-lint` also runs ruff and ty over the layer's demo.
+  `docker build --check`, logged in to dhi.io for the .NET, Python and
+  Node layers' images, which it reads and, for the .NET layer, runs; and
+  the network, since `python-lint` checks the Python layer's locks
+  against PyPI, and `node-lint` the Node layer's pnpm pin against the
+  npm registry. `python-lint` also runs ruff and ty over the layer's
+  demo, and `node-lint` the Node layer's Go tests, ShellCheck and shfmt
+  over its check scripts, hadolint and `docker build --check`.
 - `just ci` runs every gate, the scan included. Run it before committing.
 
 The recipes that call GitHub, pinact's and zizmor's, read a fine-grained
