@@ -17,6 +17,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"regexp"
@@ -62,7 +63,10 @@ const fetchers = 8
 //   - files.txt, every file of both locks by its sha256 and its URL;
 //   - renovate-bounds.json, a Renovate preset with a rule for each pin
 //     that upstream or a package of either lock bounds, as Bounds says,
-//     so Renovate proposes no version of it the build would refuse.
+//     so Renovate proposes no version of it the build would refuse;
+//   - ty.toml, when root has one, with its python-version the
+//     Containerfile's Python, so ty checks the app's own code against
+//     the Python the image runs.
 //
 // The notes are what a person should know though nothing failed: each
 // yanked release the requirements pin with ==, which the lock keeps.
@@ -76,6 +80,17 @@ func Generate(ctx context.Context, src Sources, root *os.Root) (out map[string][
 	args, err := ReadArgs(cf)
 	if err != nil {
 		return nil, nil, err
+	}
+	ty, err := root.ReadFile(TyPath)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		ty = nil
+	case err != nil:
+		return nil, nil, err
+	default:
+		if ty, err = TyConfig(ty, args.PythonVersion); err != nil {
+			return nil, nil, err
+		}
 	}
 	pinsTxt, err := root.ReadFile(PinsPath)
 	if err != nil {
@@ -151,9 +166,13 @@ func Generate(ctx context.Context, src Sources, root *os.Root) (out map[string][
 				"kept, as pip installs a yanked release pinned with ==", l.Name, l.Version, reason))
 		}
 	}
-	return map[string][]byte{
+	out = map[string][]byte{
 		RequirementsLockPath: req.Bytes(), BuildLockPath: build.Bytes(), FilesPath: list.Bytes(), BoundsPath: limits.Bytes(),
-	}, notes, nil
+	}
+	if ty != nil {
+		out[TyPath] = ty
+	}
+	return out, notes, nil
 }
 
 // include is a -r line, which names another requirements file.
