@@ -23,9 +23,12 @@ const ANSWERS = new Map([
 ]);
 
 const server = http.createServer((req, res) => {
-  // The path alone, whatever the query; a target that is no path, as
-  // CONNECT's or OPTIONS *, is none of the two
-  const path = req.url.startsWith('/') ? new URL(req.url, 'http://localhost').pathname : null;
+  // The path alone, whatever the query, as it was sent: up to the first ?
+  // or #, compared byte for byte, never parsed as a URL, which would read
+  // //healthz as a host and a path, and throw on a target of //. Any
+  // other spelling of the two paths, and a target that is no path, as
+  // CONNECT's or OPTIONS *, is none of them.
+  const path = req.url.split(/[?#]/, 1)[0];
   const text = ANSWERS.get(path);
   if (text === undefined || (req.method !== 'GET' && req.method !== 'HEAD')) {
     res.writeHead(404, { 'Content-Length': '0' });
