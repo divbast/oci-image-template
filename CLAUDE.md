@@ -307,10 +307,11 @@ rules for `layers/python`: its `pins.txt` and `requirements.in` by PyPI,
 its toolchain packages by DHI's repository, and each such pull request,
 and a new DHI Python's, runs
 `go run ./layers/python/cmd/divbast-pins -C layers/python`, which
-divbast/ci's Renovate allows, so the locks are regenerated for those
-pins and that Python. The wheels a build backend is locked to are the
-image's own Python's, `cp3NN` from the Containerfile's DHI Python, or a
-stable-ABI wheel for it or an older one.
+divbast/ci's Renovate allows, so the locks, and `ty.toml`'s
+`python-version`, are regenerated for those pins and that Python. The
+wheels a build backend is locked to are the image's own Python's,
+`cp3NN` from the Containerfile's DHI Python, or a stable-ABI wheel for
+it or an older one.
 
 - **The demo is the standard library alone.** `app/server.py` serves the
   page on `/` and `ok` on `/healthz`, to GET or HEAD alone, whatever the
@@ -324,7 +325,8 @@ stable-ABI wheel for it or an older one.
   `python/pins.txt` pins what those leave unpinned or out, and the build
   backends, each under a comment of its kind. It writes
   `requirements.lock`, `build.lock`, `files.txt` and
-  `renovate-bounds.json`, and `-check` holds them to the pins. The last is
+  `renovate-bounds.json`, sets `ty.toml`'s `python-version` to the
+  Containerfile's Python, and `-check` holds them all. The bounds are
   a Renovate preset, which an app's `renovate.json` extends: for each pin,
   every specifier upstream and the locks' packages ask of it, read as
   `pip check` reads their `Requires-Dist` (no `extra`, CPython on Linux,

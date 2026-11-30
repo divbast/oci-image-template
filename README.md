@@ -244,8 +244,8 @@ are:
   one pull request for both of the Python layer's images, a pin of its
   `pins.txt` or `requirements.in` as one of its own, and each runs the
   layer's `go run ./layers/python/cmd/divbast-pins -C layers/python`, so
-  the locks are regenerated for that Python and those pins in the same
-  pull request. Each layer's toolchain packages move together, as "DHI
+  the locks and `ty.toml`'s `python-version` are regenerated for that
+  Python and those pins in the same pull request. Each layer's toolchain packages move together, as "DHI
   build packages". A new DHI Node arrives as one pull request for both of
   the Node layer's images and the demo's `engines.node`, a new pnpm in
   its `packageManager` as one that runs the layer's
@@ -410,8 +410,10 @@ renamed for you. Then, in this order:
         that moves a pin runs `go run ./cmd/divbast-pins`, so the locks
         and the bounds move with it, which divbast/ci's Renovate allows,
         and so does one that moves `dhi.io/python`: the locks are
-        generated for the image's Python, and name it, so a new Python
-        minor leaves them stale until it runs. The app preset's rules for
+        generated for the image's Python, and name it, and `ty.toml`'s
+        `python-version` is set to it, so a new Python minor leaves them
+        stale until it runs. Its `fileFilters` take `python/**` and
+        `ty.toml`. The app preset's rules for
         `layers/python` show both. A toolchain pin DHI has since deleted
         fails the build until Renovate's first run moves it.
      10. Give the app's entry in divbast/infra `dhi = true`, which writes
