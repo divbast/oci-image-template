@@ -41,7 +41,7 @@ permissions: {}
 jobs:
   renovate:
     name: renovate
-    uses: divbast/ci/.github/workflows/renovate.yml@d22f4e22b4229838844ebdd6c017acf60ee78a7c # v5.8.0
+    uses: divbast/ci/.github/workflows/renovate.yml@9882df09f5552de63c18ebf26168bdd28e1c74c1 # v5.9.0
     with:
       automerge: ${{ vars.OCI_IMAGE_TEMPLATE_AUTOMERGE == 'enabled' }}
       # The DHI login, without which dhi.io answers nothing: Renovate looks
