@@ -9,8 +9,9 @@ privileges, on a read-only root filesystem as a non-root user. Every new
 divbast image repository is made from it, by its entry in `divbast/infra`,
 and then changed as the README's "Making a new app" says, in that order:
 a Go app keeps the Go core, a PHP app moves the PHP layer, `layers/php`,
-into place, a .NET app the .NET layer, `layers/dotnet`, and a Python app
-the Python layer, `layers/python`.
+into place, a .NET app the .NET layer, `layers/dotnet`, a Python app the
+Python layer, `layers/python`, and a Node app the Node layer,
+`layers/node`.
 
 It publishes nothing to ghcr.io: its publish job rehearses. The divbast
 organisation's settings, rulesets and Renovate wiring live in
@@ -22,7 +23,8 @@ PHP layer: its Containerfile fragment, Caddy and PHP configuration, page,
 and health probe and endpoint; beside the .NET layer: its whole
 Containerfile, demo app, health probe and build-stage checks; and beside
 the Python layer: its whole Containerfile, demo, health probe, lock tool
-and locks. The pipeline
+and locks; and beside the Node layer: its whole Containerfile, demo, PID
+1 and health probe, pnpm pin tool and build-stage checks. The pipeline
 around it is shared, and reaches this repository at a pinned commit:
 [Where the shared parts live](#where-the-shared-parts-live) says what comes
 from where.
@@ -135,10 +137,11 @@ breaking change.
   check passes, with a squash, while the repository variable
   `OCI_IMAGE_TEMPLATE_AUTOMERGE` is `enabled`; any other value stops
   merging from the next run. A new major of divbast/ci, a raise of
-  `go.mod`'s `go` line, and a .NET major wait for approval on the
-  Dependency Dashboard first. **A merge never publishes.** `build.yml`'s
-  daily run is the publishing slot, through divbast/ci's
-  `app-publish.yml`, and a manual run of `build` publishes at once.
+  `go.mod`'s `go` line, a .NET major, a Node major and a pnpm major wait
+  for approval on the Dependency Dashboard first. **A merge never
+  publishes.** `build.yml`'s daily run is the publishing slot, through
+  divbast/ci's `app-publish.yml`, and a manual run of `build` publishes at
+  once.
   `.github/workflows/stall.yml`, through divbast/ci's `stall.yml`, fails
   each day that updates have stopped flowing: a Renovate PR stuck, or
   Renovate silent
@@ -290,15 +293,24 @@ move into place, and like the others it is linted but never built. Its
 `Containerfile` is a whole one, lifted from sabnzbd-oci-image's, which
 replaces the root one at step 0 and is written for the layout that
 leaves. Each of its images sits where a `FROM` uses it; the toolchain
-stage's DHI packages are pinned too, which only the Renovate manager an
-app copies from SABnzbd moves. `just lint` runs `python-lint`: ruff
-format and ruff check, under every rule but the four `ruff.toml` lifts,
-each with its reason, and ty, under `ty.toml`, over the demo; then
+stage's DHI packages are pinned too, which the app preset's manager for
+the layer moves here, and the one an app copies from SABnzbd at its
+root. `just lint` runs `python-lint`: ruff format and ruff check, under
+every rule but the four `ruff.toml` lifts, each with its reason, and ty,
+under `ty.toml`, over the demo; then
 `go run ./layers/python/cmd/divbast-pins -C layers/python -check`, which
 reads PyPI. Then hadolint and `docker build --check` over the
 Containerfile. In CI, the lint job first verifies the layer's images,
 through `build.yml`'s `verify-containerfiles`. The Go gates reach the
-layer's probe and lock tool.
+layer's probe and lock tool. Its pins move here by the app preset's
+rules for `layers/python`: its `pins.txt` and `requirements.in` by PyPI,
+its toolchain packages by DHI's repository, and each such pull request,
+and a new DHI Python's, runs
+`go run ./layers/python/cmd/divbast-pins -C layers/python`, which
+divbast/ci's Renovate allows, so the locks are regenerated for those
+pins and that Python. The wheels a build backend is locked to are the
+image's own Python's, `cp3NN` from the Containerfile's DHI Python, or a
+stable-ABI wheel for it or an older one.
 
 - **The demo is the standard library alone.** `app/server.py` serves the
   page on `/` and `ok` on `/healthz`, to GET or HEAD alone, whatever the
@@ -348,6 +360,97 @@ Once in place, these hold of it, and of SABnzbd:
   Lidarr's; a stage for each native tool, as SABnzbd's unrar and 7zz,
   with its `check-elf`; and the declared SBOM, named in the
   `io.github.divbast.scan.sboms` label, which divbast/ci's scan reads
+
+### The Node layer
+
+`layers/node` is the template's Node app, kept for a Node app to move
+into place, and like the others it is linted but never built. Its
+`Containerfile` is a whole one, lifted from seerr-oci-image's and
+generalised, which replaces the root one at step 0 and is written for
+the layout that leaves. Each of its images sits where a `FROM` uses it.
+`just lint` runs `node-lint`: the layer's Go tests under the race
+detector, ShellCheck and shfmt over its check scripts, hadolint and
+`docker build --check` over the Containerfile, then
+`go run ./layers/node/cmd/divbast-pins -C layers/node -check`, which
+reads the npm registry. In CI, the lint job first verifies the layer's
+images, through `build.yml`'s `verify-containerfiles`. Its pins move here
+by the app preset's rules: DHI's Node runtime, its `-dev` image and the
+demo's `engines.node` in one "DHI Node" pull request, a Node major only
+once approved on the Dependency Dashboard; pnpm, from `packageManager`,
+by a pull request that runs
+`go run ./layers/node/cmd/divbast-pins -C layers/node`, which divbast/ci's
+Renovate allows, a pnpm major also once approved; and the native
+block's toolchain packages, commented as they are, with the Python
+layer's. The headers package is not one of them: the block reads its
+name and version from the `-dev` image's own Node.
+
+- **The demo is the standard library alone.** `app/server.js` serves the
+  page on `/` and `ok` on `/healthz`, to GET or HEAD alone, whatever the
+  query, and an empty 404 to everything else, on 8080 on every address,
+  Node's default. On SIGTERM it finishes what it is answering, and
+  exits 0. Its `package.json` names pnpm in `packageManager`, admits
+  Node 22 in `engines.node`, has no dependency, and lets no package
+  build; `pnpm-lock.yaml` is what pnpm writes for that
+- **`divbast-pins` pins pnpm and bounds Node**, lifted from Seerr's: it
+  reads `app/package.json`, or with `-package` another path or an https
+  URL that names the Containerfile's ARGs as `${NAME}`, asks the npm
+  registry for the `packageManager` release, and writes `PNPM_VERSION`
+  and its sha512 into the Containerfile; and from `engines.node` it
+  writes `renovate-bounds.json`, a Renovate preset holding DHI's Node
+  images to the even (LTS) majors the range admits, which an app that
+  moves the layer extends, and the template's own `renovate.json` does
+  not. `-check` holds both
+- **`test/packagejson` holds the Containerfile to `package.json`**, as
+  Seerr's `test/upstream` holds it to Seerr's: the toolchain's Node is
+  one `engines.node` admits, pnpm is the one `packageManager` names, the
+  packages allowed to build are exactly `builtByApp`, and no
+  `.pnpmfile.cjs`, `.npmrc` key or `pnpm-workspace.yaml` key it has not
+  read can make pnpm fetch, load or run code
+- **Three native blocks wait, commented, for an app with native
+  modules**: the toolchain's DHI packages, with the Node headers
+  package, `nodejs-<major>-dev`, read from the `-dev` image's own Node
+  and checked to be its release; a `native` stage that builds
+  each module with node-gyp against those headers (`--nodedir=/usr`),
+  offline, deletes its `prebuilds/` and what node-gyp leaves, and loads
+  it; and `check-runtime` with the runtime's loader in a chroot. Each
+  comment says how to enable it. `build/check-native.sh`,
+  `check-links.sh` and `check-runtime.sh` keep their fixture tests
+  either way, in `build/`, as "Code quality" below asks
+
+Once in place, these hold of it, and of Seerr:
+
+- **Every stage is a Docker Hardened Image, by digest**, its signature
+  verified first: the Node `-dev` toolchain and runtime, the same
+  release, which `build/containerfile_test.go` and a build-stage check of
+  `process.versions` in a chroot of the image's tree both hold, and Go
+  for PID 1
+- **pnpm is the release `package.json` names, checked by its sha512**,
+  never corepack's, and never another: the toolchain sets pnpm 10's and
+  pnpm 11's settings that refuse one, which
+  `build/containerfile_test.go` checks for the pinned major. `pnpm fetch`
+  takes each tarball by the lockfile's hash, then `pnpm install
+  --offline` links it with no network, both with `--ignore-scripts
+  --ignore-pnpmfile`, and `pnpm prune --prod` leaves a production tree
+- **The tree is checked before the image takes it**: every link in
+  `/app` resolves inside it (`check-links`), and its only native code is
+  what the build compiled (`check-native`), which for the demo is none;
+  `/app` is root's and never written
+- **PID 1 is `divbast-template serve`**, a static Go binary on the
+  standard library, lifted from Seerr's `divbast-seerr`. It refuses a
+  `PORT` other than 8080, and a `/config` that is missing, has nothing
+  mounted, or that it, or any of the entries the app writes there
+  (`written`), cannot write, each with one line saying what to do; it
+  makes and empties `/config/tmp`, which `TMPDIR` names, and runs
+  `/usr/bin/node /app/server.js` as its child, in `/app`. It turns a
+  SIGTERM or SIGINT into one SIGTERM to Node, exits 0 on a stop Node
+  ends on, kills Node 5 s after it with 137, passes on Node's own code
+  otherwise, and collects every process that ends in the container
+- **One port, 8080, with health beside the page.** `divbast-template
+  health` checks `/healthz` answers 200 and `/` exactly the page, and
+  that 8080 is listened on every address, from the kernel's socket
+  tables: `HealthPort` 0 and `HealthPath` `/healthz`. The app's state is
+  a volume at `/config`, uid 65532's, which the contract's `Mounts`
+  gives it
 
 ## Where the shared parts live
 
@@ -411,8 +514,10 @@ Once in place, these hold of it, and of SABnzbd:
   `golangci-lint fmt --diff` and `golangci-lint run`), `go-test`, `reuse
   lint`, hadolint, `docker build --check`, PHPStan over the PHP layer,
   `dotnet-lint`, hadolint and `docker build --check` over the .NET layer,
-  and `python-lint` (ruff, ty and the locks check), hadolint and
-  `docker build --check` over the Python layer.
+  `python-lint` (ruff, ty and the locks check), hadolint and
+  `docker build --check` over the Python layer, and `node-lint` (Go
+  tests, ShellCheck, shfmt, hadolint, `docker build --check` and the pnpm
+  pin check) over the Node layer.
   `go-test` runs every Go test under the race detector; the acceptance
   suite skips there, since `IMAGE` is unset
 - `just archive`, `just scan` — write the image as an OCI archive, then run
@@ -438,11 +543,12 @@ Once in place, these hold of it, and of SABnzbd:
   readonly is the default outside vendor mode, and still refuses to edit
   `go.mod`
 - **`just lint` needs a running Docker daemon**, for `docker build --check`,
-  logged in to dhi.io for the .NET and Python layers' images, which
+  logged in to dhi.io for the .NET, Python and Node layers' images, which
   `--check` reads and `dotnet-lint` runs; and the network, for the Python
-  layer's locks check, which reads PyPI. `--check` is a buildx flag with no podman
-  equivalent, so that gate does not honour `ENGINE` and does not run
-  without dockerd
+  layer's locks check, which reads PyPI, and the Node layer's pnpm pin
+  check, which reads the npm registry. `--check` is a buildx flag with no
+  podman equivalent, so that gate does not honour `ENGINE` and does not
+  run without dockerd
 - **The .NET SDK is not in mise.** The demo is linted in the SDK image the
   .NET layer's backend stage pins, which CI verifies first: one SDK pin,
   and no second one in `mise.toml` to disagree with it. `dotnet-lint` runs

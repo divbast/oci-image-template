@@ -111,7 +111,9 @@ func Generate(ctx context.Context, src Sources, root *os.Root) (out map[string][
 	if err != nil {
 		return nil, nil, err
 	}
-	backends, err := choose(ctx, &pypi, Build(pins), ChooseBuildFiles)
+	backends, err := choose(ctx, &pypi, Build(pins), func(ctx context.Context, c *PyPI, p Pinned) (Locked, error) {
+		return ChooseBuildFiles(ctx, c, p, args.PythonVersion)
+	})
 	if err != nil {
 		return nil, nil, err
 	}

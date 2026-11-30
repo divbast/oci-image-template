@@ -1,0 +1,11 @@
+{
+  "name": "template",
+  "private": true,
+  "engines": {
+    "node": "^22.0.0"
+  },
+  "packageManager": "pnpm@10.24.0",
+  "pnpm": {
+    "onlyBuiltDependencies": []
+  }
+}

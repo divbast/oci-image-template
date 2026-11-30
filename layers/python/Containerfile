@@ -29,8 +29,9 @@ FROM ${RUNTIME_IMAGE} AS runtime
 # The tools every build stage below uses, from DHI's own repository alone:
 # Debian's sources are deleted first, so apt takes nothing DHI does not
 # build, and fails on anything it lacks rather than falling back. Each
-# package is pinned, one name=version a line, to DHI's build, which
-# SABnzbd's Renovate manager reads; DHI deletes a superseded build, so a
+# package is pinned, one name=version a line, to DHI's build, which the
+# app preset's Renovate manager for this layer reads here, and SABnzbd's
+# once moved to an app's root; DHI deletes a superseded build, so a
 # pin can fail the build until Renovate's PR moves it. The C and Rust
 # compilers, and git and gpg for an upstream's fetch, sit idle for the
 # demo, which has no package to build. Python's headers come with the image.
