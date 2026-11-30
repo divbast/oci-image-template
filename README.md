@@ -239,12 +239,29 @@ are:
   workflow's pin of it together.
 - The toolchain in `mise.toml` and PHPStan in `layers/php/composer.lock`
   move by pull requests of their own.
+- The Python and Node layers' pins move by the app preset's rules for
+  their paths, `renovate.json` adding nothing. A new DHI Python arrives as
+  one pull request for both of the Python layer's images, a pin of its
+  `pins.txt` or `requirements.in` as one of its own, and each runs the
+  layer's `go run ./layers/python/cmd/divbast-pins -C layers/python`, so
+  the locks are regenerated for that Python and those pins in the same
+  pull request. Each layer's toolchain packages move together, as "DHI
+  build packages". A new DHI Node arrives as one pull request for both of
+  the Node layer's images and the demo's `engines.node`, a new pnpm in
+  its `packageManager` as one that runs the layer's
+  `go run ./layers/node/cmd/divbast-pins -C layers/node`, so the
+  Containerfile's pnpm pin moves with it. divbast/ci's Renovate allows
+  both commands.
 
 Renovate merges its own pull requests once every check on one has passed,
 while the repository variable `OCI_IMAGE_TEMPLATE_AUTOMERGE` is `enabled`.
-Three kinds first wait for someone to approve them on the Dependency
+Five kinds first wait for someone to approve them on the Dependency
 Dashboard: a new major version of divbast/ci, a raise of `go.mod`'s `go`
-line, and a .NET major. Any other value of the variable, or none, stops
+line, a .NET major, a Node major and a pnpm major. A Node major waits
+for the app's `engines.node`, and moves the native block's
+`nodejs-NN-dev` by name; a pnpm major waits for someone to read its
+settings that refuse another pnpm, which `build/containerfile_test.go`
+fails until they are added. Any other value of the variable, or none, stops
 merging from the next run, and Renovate goes on opening and rebasing pull
 requests for a person to merge:
 
@@ -390,8 +407,12 @@ renamed for you. Then, in this order:
         `extends`, naming this repository: the bounds divbast-pins writes,
         so Renovate proposes no pin the build would refuse. A pull request
         that moves a pin runs `go run ./cmd/divbast-pins`, so the locks
-        and the bounds move with it, which divbast/ci's Renovate allows. A toolchain pin DHI has since
-        deleted fails the build until Renovate's first run moves it.
+        and the bounds move with it, which divbast/ci's Renovate allows,
+        and so does one that moves `dhi.io/python`: the locks are
+        generated for the image's Python, and name it, so a new Python
+        minor leaves them stale until it runs. The app preset's rules for
+        `layers/python` show both. A toolchain pin DHI has since deleted
+        fails the build until Renovate's first run moves it.
      10. Give the app's entry in divbast/infra `dhi = true`, which writes
          the DHI login the workflows pass.
    - **A Node app** moves `layers/node` into place, over the Go core;
@@ -439,10 +460,15 @@ renamed for you. Then, in this order:
         answers 200. There and in `stop_test.go`, give the `RunSpec`
         `Mounts: []harness.Mount{configVolume(t, e)}`. The comments
         follow here too.
-     10. In `renovate.json`, add the rule that moves DHI's Node runtime
-         and its `-dev` image in one pull request and holds them at the
-         Node major the app's `engines.node` admits, which
-         `test/packagejson` checks; lift both together:
+     10. The app preset already puts `app/package.json`'s `engines.node`
+         in the "DHI Node" group, holds its major and a pnpm major for
+         Dashboard approval, and runs `go run ./cmd/divbast-pins` when
+         `app/package.json`'s pnpm moves. Its rules for the images name
+         the template's layer alone, so in `renovate.json`, add the rule
+         that moves DHI's Node runtime and its `-dev` image in that group,
+         in one pull request with `engines.node`, and holds them at the
+         Node major `engines.node` admits, which `test/packagejson`
+         checks; lift it with `engines.node`:
 
          ```json
          {
@@ -456,16 +482,13 @@ renamed for you. Then, in this order:
          }
          ```
 
-         pnpm moves only by `go run ./cmd/divbast-pins`, which writes its
-         pin from `package.json`, so the pull request that moves
-         `package.json` runs it as a post-upgrade task, as Seerr's
-         `renovate.json` does for its upstream; with `-package` naming
-         the upstream's `package.json` by its URL at the commit ARG,
-         since an upstream's is never in the repository. An app that
-         enables the native blocks also adds Seerr's manager for the
-         toolchain's DHI packages and its rule that moves
-         `nodejs-22-dev` in the DHI Node group, since the build fails
-         unless the headers are the image's own Node's.
+         An app built from an upstream has no `package.json` of its own,
+         so its upstream's manager runs `go run ./cmd/divbast-pins` as a
+         post-upgrade task, as Seerr's does (step 4). An app that enables
+         the native blocks also adds Seerr's manager for the toolchain's
+         DHI packages and its rule that moves `nodejs-22-dev` in the DHI
+         Node group, since the build fails unless the headers are the
+         image's own Node's.
      11. Give the app's entry in divbast/infra `dhi = true`, which writes
          the DHI login the workflows pass.
 1. **Names.** Pick the app's name, `<app>`: the image will be
@@ -528,12 +551,15 @@ renamed for you. Then, in this order:
    it in `python/requirements.in`, by its one `-r` line at the commit
    `ARG`, and Renovate's post-upgrade task for the upstream runs
    `go run ./cmd/divbast-pins`, so the locks move with each release. A
-   Node app's replaces the fetch stage's `COPY app/…`, as Seerr's does,
-   and its post-upgrade task runs `go run ./cmd/divbast-pins -package`
-   with the upstream's `package.json` URL, its commit written as the
-   ARG's `${NAME}`, so pnpm moves with each release; `test/packagejson`
-   then reads the upstream's files at that commit, as Seerr's
-   `test/upstream` does. An app that ships the upstream's files adds the upstream's licence to the Containerfile's
+   Node app's replaces the fetch stage's `COPY app/…`, as Seerr's does.
+   In `cmd/divbast-pins/main.go`, its `-package` flag's default becomes
+   the upstream's `package.json` URL, its commit written as the ARG's
+   `${NAME}`, so the command stays `go run ./cmd/divbast-pins`, the one
+   divbast/ci's Renovate allows, and the upstream's post-upgrade task
+   runs it, so pnpm moves with each release; `test/packagejson` then
+   reads the upstream's files at that commit, as Seerr's `test/upstream`
+   does. An app that ships the upstream's files adds the upstream's
+   licence to the Containerfile's
    `org.opencontainers.image.licenses` `LABEL`, as `CLAUDE.md` requires.
    Which licence each file in the repository carries is REUSE's to say, by
    its SPDX header, not this README's.

@@ -61,14 +61,16 @@ RUN echo "${PNPM_SHA512}  /tmp/pnpm.tgz" | sha512sum -c --quiet - \
 # alone. Debian's sources are deleted first, so apt takes nothing DHI does
 # not build, and fails on anything it lacks rather than falling back. Each
 # package is pinned, one name=version a line, to DHI's build, which the
-# Renovate deb manager an app copies from Seerr reads; DHI deletes a
-# superseded build, so a pin can fail the build until Renovate's PR moves
-# it. python3, make, g++ and pkgconf are what node-gyp builds with;
-# nodejs-22-dev holds the headers of the image's own Node, so node-gyp
-# downloads none, and must be the same release, which the check after it
-# holds. A module built against a system library adds that library's -dev
-# package, as Seerr's sqlite3 adds libsqlite3-dev, and the runtime then
-# ships the library, as Seerr's runtimelibs stage does.
+# app preset's Renovate manager for this layer reads here, commented as
+# they are, and the deb manager an app copies from Seerr reads once moved
+# to its root; DHI deletes a superseded build, so a pin can fail the
+# build until Renovate's PR moves it. python3, make, g++ and pkgconf are
+# what node-gyp builds with; nodejs-22-dev holds the headers of the
+# image's own Node, so node-gyp downloads none, and must be the same
+# release, which the check after it holds. A module built against a
+# system library adds that library's -dev package, as Seerr's sqlite3
+# adds libsqlite3-dev, and the runtime then ships the library, as Seerr's
+# runtimelibs stage does.
 #RUN rm /etc/apt/sources.list.d/debian.sources \
 #    && apt-get update \
 #    && apt-get install -y --no-install-recommends \

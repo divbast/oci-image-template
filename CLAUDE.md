@@ -137,8 +137,8 @@ breaking change.
   check passes, with a squash, while the repository variable
   `OCI_IMAGE_TEMPLATE_AUTOMERGE` is `enabled`; any other value stops
   merging from the next run. A new major of divbast/ci, a raise of
-  `go.mod`'s `go` line, and a .NET major wait for approval on the
-  Dependency Dashboard first. **A merge never publishes.** `build.yml`'s
+  `go.mod`'s `go` line, a .NET major, a Node major and a pnpm major wait
+  for approval on the Dependency Dashboard first. **A merge never publishes.** `build.yml`'s
   daily run is the publishing slot, through divbast/ci's
   `app-publish.yml`, and a manual run of `build` publishes at once.
   `.github/workflows/stall.yml`, through divbast/ci's `stall.yml`, fails
@@ -292,15 +292,23 @@ move into place, and like the others it is linted but never built. Its
 `Containerfile` is a whole one, lifted from sabnzbd-oci-image's, which
 replaces the root one at step 0 and is written for the layout that
 leaves. Each of its images sits where a `FROM` uses it; the toolchain
-stage's DHI packages are pinned too, which only the Renovate manager an
-app copies from SABnzbd moves. `just lint` runs `python-lint`: ruff
+stage's DHI packages are pinned too, which the app preset's manager for
+the layer moves here, and the one an app copies from SABnzbd at its root. `just lint` runs `python-lint`: ruff
 format and ruff check, under every rule but the four `ruff.toml` lifts,
 each with its reason, and ty, under `ty.toml`, over the demo; then
 `go run ./layers/python/cmd/divbast-pins -C layers/python -check`, which
 reads PyPI. Then hadolint and `docker build --check` over the
 Containerfile. In CI, the lint job first verifies the layer's images,
 through `build.yml`'s `verify-containerfiles`. The Go gates reach the
-layer's probe and lock tool.
+layer's probe and lock tool. Its pins move here by the app preset's
+rules for `layers/python`: its `pins.txt` and `requirements.in` by PyPI,
+its toolchain packages by DHI's repository, and each such pull request,
+and a new DHI Python's, runs
+`go run ./layers/python/cmd/divbast-pins -C layers/python`, which
+divbast/ci's Renovate allows, so the locks are regenerated for those
+pins and that Python. The wheels a build backend is locked to are the
+image's own Python's, `cp3NN` from the Containerfile's DHI Python, or a
+stable-ABI wheel for it or an older one.
 
 - **The demo is the standard library alone.** `app/server.py` serves the
   page on `/` and `ok` on `/healthz`, to GET or HEAD alone, whatever the
@@ -363,7 +371,15 @@ detector, ShellCheck and shfmt over its check scripts, hadolint and
 `docker build --check` over the Containerfile, then
 `go run ./layers/node/cmd/divbast-pins -C layers/node -check`, which
 reads the npm registry. In CI, the lint job first verifies the layer's
-images, through `build.yml`'s `verify-containerfiles`.
+images, through `build.yml`'s `verify-containerfiles`. Its pins move here
+by the app preset's rules: DHI's Node runtime, its `-dev` image and the
+demo's `engines.node` in one "DHI Node" pull request, a Node major only
+once approved on the Dependency Dashboard; pnpm, from `packageManager`,
+by a pull request that runs
+`go run ./layers/node/cmd/divbast-pins -C layers/node`, which divbast/ci's
+Renovate allows, a pnpm major also once approved; and the native
+block's toolchain packages, commented as they are, with the Python
+layer's, `nodejs-22-dev` in the DHI Node group.
 
 - **The demo is the standard library alone.** `app/server.js` serves the
   page on `/` and `ok` on `/healthz`, to GET or HEAD alone, whatever the
