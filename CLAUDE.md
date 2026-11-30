@@ -138,9 +138,10 @@ breaking change.
   `OCI_IMAGE_TEMPLATE_AUTOMERGE` is `enabled`; any other value stops
   merging from the next run. A new major of divbast/ci, a raise of
   `go.mod`'s `go` line, a .NET major, a Node major and a pnpm major wait
-  for approval on the Dependency Dashboard first. **A merge never publishes.** `build.yml`'s
-  daily run is the publishing slot, through divbast/ci's
-  `app-publish.yml`, and a manual run of `build` publishes at once.
+  for approval on the Dependency Dashboard first. **A merge never
+  publishes.** `build.yml`'s daily run is the publishing slot, through
+  divbast/ci's `app-publish.yml`, and a manual run of `build` publishes at
+  once.
   `.github/workflows/stall.yml`, through divbast/ci's `stall.yml`, fails
   each day that updates have stopped flowing: a Renovate PR stuck, or
   Renovate silent
@@ -293,9 +294,10 @@ move into place, and like the others it is linted but never built. Its
 replaces the root one at step 0 and is written for the layout that
 leaves. Each of its images sits where a `FROM` uses it; the toolchain
 stage's DHI packages are pinned too, which the app preset's manager for
-the layer moves here, and the one an app copies from SABnzbd at its root. `just lint` runs `python-lint`: ruff
-format and ruff check, under every rule but the four `ruff.toml` lifts,
-each with its reason, and ty, under `ty.toml`, over the demo; then
+the layer moves here, and the one an app copies from SABnzbd at its
+root. `just lint` runs `python-lint`: ruff format and ruff check, under
+every rule but the four `ruff.toml` lifts, each with its reason, and ty,
+under `ty.toml`, over the demo; then
 `go run ./layers/python/cmd/divbast-pins -C layers/python -check`, which
 reads PyPI. Then hadolint and `docker build --check` over the
 Containerfile. In CI, the lint job first verifies the layer's images,
@@ -379,7 +381,8 @@ by a pull request that runs
 `go run ./layers/node/cmd/divbast-pins -C layers/node`, which divbast/ci's
 Renovate allows, a pnpm major also once approved; and the native
 block's toolchain packages, commented as they are, with the Python
-layer's, `nodejs-22-dev` in the DHI Node group.
+layer's. The headers package is not one of them: the block reads its
+name and version from the `-dev` image's own Node.
 
 - **The demo is the standard library alone.** `app/server.js` serves the
   page on `/` and `ok` on `/healthz`, to GET or HEAD alone, whatever the
@@ -400,8 +403,9 @@ layer's, `nodejs-22-dev` in the DHI Node group.
   `.pnpmfile.cjs`, `.npmrc` key or `pnpm-workspace.yaml` key it has not
   read can make pnpm fetch, load or run code
 - **Three native blocks wait, commented, for an app with native
-  modules**: the toolchain's DHI packages and the check that
-  `nodejs-22-dev` is the image's own Node; a `native` stage that builds
+  modules**: the toolchain's DHI packages, with the Node headers
+  package, `nodejs-<major>-dev`, read from the `-dev` image's own Node
+  and checked to be its release; a `native` stage that builds
   each module with node-gyp against those headers (`--nodedir=/usr`),
   offline, deletes its `prebuilds/` and what node-gyp leaves, and loads
   it; and `check-runtime` with the runtime's loader in a chroot. Each
@@ -538,9 +542,9 @@ Once in place, these hold of it, and of Seerr:
   logged in to dhi.io for the .NET, Python and Node layers' images, which
   `--check` reads and `dotnet-lint` runs; and the network, for the Python
   layer's locks check, which reads PyPI, and the Node layer's pnpm pin
-  check, which reads the npm registry. `--check` is a buildx flag with no podman
-  equivalent, so that gate does not honour `ENGINE` and does not run
-  without dockerd
+  check, which reads the npm registry. `--check` is a buildx flag with no
+  podman equivalent, so that gate does not honour `ENGINE` and does not
+  run without dockerd
 - **The .NET SDK is not in mise.** The demo is linted in the SDK image the
   .NET layer's backend stage pins, which CI verifies first: one SDK pin,
   and no second one in `mise.toml` to disagree with it. `dotnet-lint` runs

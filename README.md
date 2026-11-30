@@ -258,12 +258,12 @@ while the repository variable `OCI_IMAGE_TEMPLATE_AUTOMERGE` is `enabled`.
 Five kinds first wait for someone to approve them on the Dependency
 Dashboard: a new major version of divbast/ci, a raise of `go.mod`'s `go`
 line, a .NET major, a Node major and a pnpm major. A Node major waits
-for the app's `engines.node`, and moves the native block's
-`nodejs-NN-dev` by name; a pnpm major waits for someone to read its
-settings that refuse another pnpm, which `build/containerfile_test.go`
-fails until they are added. Any other value of the variable, or none, stops
-merging from the next run, and Renovate goes on opening and rebasing pull
-requests for a person to merge:
+for the demo's `engines.node`; a pnpm major waits for someone to read
+its settings that refuse another pnpm, which
+`build/containerfile_test.go` fails until they are added. Any other
+value of the variable, or none, stops merging from the next run, and
+Renovate goes on opening and rebasing pull requests for a person to
+merge:
 
     gh variable set OCI_IMAGE_TEMPLATE_AUTOMERGE --body disabled
 
@@ -343,8 +343,9 @@ renamed for you. Then, in this order:
         to rename with the module.
      6. In the justfile, delete `composer install` from `setup` and
         PHPStan from its comment, every `lint` line but the first, and
-        the `dotnet-lint`, `python-lint` and `node-lint` recipes. The first line's
-        `app-lint` lints the root Containerfile, now the .NET one, so
+        the `dotnet-lint`, `python-lint` and `node-lint` recipes. The
+        first line's `app-lint` lints the root Containerfile, now the
+        .NET one, so
         `lint`'s comment says the Docker daemon must be logged in to
         dhi.io for its images.
      7. On `build.yml`'s `check` job, delete `php: true` and
@@ -466,29 +467,34 @@ renamed for you. Then, in this order:
          `app/package.json`'s pnpm moves. Its rules for the images name
          the template's layer alone, so in `renovate.json`, add the rule
          that moves DHI's Node runtime and its `-dev` image in that group,
-         in one pull request with `engines.node`, and holds them at the
-         Node major `engines.node` admits, which `test/packagejson`
-         checks; lift it with `engines.node`:
+         in one pull request with `engines.node`, with no
+         `allowedVersions`:
 
          ```json
          {
-           "description": "DHI's Node runtime and its -dev image move together, in one pull request, and stay on Node 22, the major the app's package.json admits in engines.node, which test/packagejson checks. Lift this with the app's engines.node.",
+           "description": "DHI's Node runtime and -dev images move together, in one pull request, with engines.node. renovate-bounds.json, which this file extends, holds them to the even Node majors engines.node admits; no rule here may set their allowedVersions, as a later rule would replace that one.",
            "matchDatasources": ["docker"],
-           "matchDepNames": ["dhi.io/node"],
-           "matchCurrentValue": "/^22\\./",
-           "allowedVersions": "/^22\\./",
+           "matchPackageNames": ["dhi.io/node"],
            "groupName": "DHI Node",
            "commitMessagePrefix": "build:"
          }
          ```
 
-         An app built from an upstream has no `package.json` of its own,
-         so its upstream's manager runs `go run ./cmd/divbast-pins` as a
-         post-upgrade task, as Seerr's does (step 4). An app that enables
-         the native blocks also adds Seerr's manager for the toolchain's
-         DHI packages and its rule that moves `nodejs-22-dev` in the DHI
-         Node group, since the build fails unless the headers are the
-         image's own Node's.
+         Hold the images to the Node majors `engines.node` admits as
+         Seerr does, never by a fixed regex: its `divbast-pins` also
+         writes `renovate-bounds.json` from `engines.node`, the even (LTS)
+         majors the range admits, which `-check` holds to it, and its
+         `renovate.json` extends
+         `github>divbast/<repository>//renovate-bounds`. So a new Node
+         major is proposed once the app admits it, and never before. Take
+         that part of Seerr's `cmd/divbast-pins` with it. An app built
+         from an upstream has no `package.json` of its own, so its
+         upstream's manager runs `go run ./cmd/divbast-pins` as a
+         post-upgrade task, as Seerr's does (step 4), and the bound moves
+         with each release. An app that enables the native blocks also
+         adds Seerr's manager for the toolchain's DHI packages: the
+         headers package is not one of them, since the toolchain reads
+         its name and version from the `-dev` image's own Node.
      11. Give the app's entry in divbast/infra `dhi = true`, which writes
          the DHI login the workflows pass.
 1. **Names.** Pick the app's name, `<app>`: the image will be

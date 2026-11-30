@@ -65,25 +65,40 @@ RUN echo "${PNPM_SHA512}  /tmp/pnpm.tgz" | sha512sum -c --quiet - \
 # they are, and the deb manager an app copies from Seerr reads once moved
 # to its root; DHI deletes a superseded build, so a pin can fail the
 # build until Renovate's PR moves it. python3, make, g++ and pkgconf are
-# what node-gyp builds with; nodejs-22-dev holds the headers of the
-# image's own Node, so node-gyp downloads none, and must be the same
-# release, which the check after it holds. A module built against a
-# system library adds that library's -dev package, as Seerr's sqlite3
-# adds libsqlite3-dev, and the runtime then ships the library, as Seerr's
+# what node-gyp builds with. nodejs-<major>-dev holds the headers of the
+# image's own Node, so node-gyp downloads none. It is the one package not
+# pinned on a line of its own: its name and version are read from the
+# image, its Node's major from node --version and the release of that
+# major's nodejs-<major> package, which DHI publishes with it, so the
+# digest that pins the image pins the headers too, and a new Node major
+# needs no rename, as Seerr's toolchain does. The check after it holds
+# the headers installed to that release. A module built against a system
+# library adds that library's -dev package, as Seerr's sqlite3 adds
+# libsqlite3-dev, and the runtime then ships the library, as Seerr's
 # runtimelibs stage does.
 #RUN rm /etc/apt/sources.list.d/debian.sources \
+#    && nodever=$(node --version) \
+#    && if [[ ! "${nodever}" =~ ^v([0-9]+)\.[0-9]+\.[0-9]+$ ]]; then \
+#        echo "ERROR: the image's node --version is ${nodever}, not vX.Y.Z" >&2; \
+#        exit 1; \
+#    fi \
+#    && major="${BASH_REMATCH[1]}" \
+#    && node=$(dpkg-query --show --showformat='${Version}' "nodejs-${major}") \
+#    && if [[ "${node}" != "${nodever#v}-"* ]]; then \
+#        echo "ERROR: the image's node is ${nodever}, and its nodejs-${major} package ${node}" >&2; \
+#        exit 1; \
+#    fi \
 #    && apt-get update \
 #    && apt-get install -y --no-install-recommends \
 #        g++=4:14.2.0-1+deb13u0+dhi0 \
 #        make=4.4.1-2+deb13u0+dhi1 \
-#        nodejs-22-dev=22.23.5-1 \
+#        "nodejs-${major}-dev=${node}" \
 #        pkgconf=1.8.1-4+deb13u0+dhi1 \
 #        python3=3.13.5-1+deb13u0+dhi0 \
 #    && rm -rf /var/lib/apt/lists/* \
-#    && node=$(dpkg-query --show --showformat='${Version}' nodejs-22) \
-#    && headers=$(dpkg-query --show --showformat='${Version}' nodejs-22-dev) \
+#    && headers=$(dpkg-query --show --showformat='${Version}' "nodejs-${major}-dev") \
 #    && if [[ "${node}" != "${headers}" ]]; then \
-#        echo "ERROR: the image's Node is ${node} and nodejs-22-dev ${headers}: node-gyp must build against the headers of the Node that loads the modules, so move the image and the package together" >&2; \
+#        echo "ERROR: the image's Node is ${node} and nodejs-${major}-dev ${headers}: node-gyp must build against the headers of the Node that loads the modules" >&2; \
 #        exit 1; \
 #    fi
 # pnpm never fetches another pnpm: by default it downloads and runs the
@@ -194,12 +209,15 @@ RUN --network=none node /opt/pnpm/bin/pnpm.cjs install --offline --frozen-lockfi
 # into one with it. Then build/check-links.sh fails any link that
 # resolves to nothing or outside /app, and build/check-native.sh any
 # native code but the modules /tmp/native-modules lists, where native
-# block 2 wrote them: the demo has none, so any at all fails.
+# block 2 wrote them: the demo has none, so any at all fails. pnpm 10
+# reads the prune's settings from npm_config_ variables, and pnpm 11 from
+# pnpm_config_ ones, as with pmOnFail above, so both are set.
 FROM deps AS prune
 COPY build/check-links.sh /usr/local/bin/check-links
 COPY build/check-native.sh /usr/local/bin/check-native
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 RUN --network=none npm_config_offline=true npm_config_store_dir=/pnpm/store \
+        pnpm_config_offline=true pnpm_config_store_dir=/pnpm/store \
         node /opt/pnpm/bin/pnpm.cjs prune --prod --ignore-scripts; \
     modules=(); \
     if [[ -f /tmp/native-modules ]]; then \
