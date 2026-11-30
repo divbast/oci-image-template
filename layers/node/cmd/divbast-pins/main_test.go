@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,8 +18,8 @@ const (
 	// pnpm 10.24.0's dist.integrity on the npm registry, and its hex.
 	integrity = "sha512-Af+K5xtEGZA7ZcYPstydNM+LtuBtA73hEu8496NNaQTEJLpmvqXNzxKJAjC/OflYBHMUDtnJRv7zKLblI4o0Wg=="
 	sum       = "01ff8ae71b4419903b65c60fb2dc9d34cf8bb6e06d03bde112ef38f7a34d6904c424ba66bea5cdcf12890230bf39f9580473140ed9c946fef328b6e5238a345a"
-	// packageJSON names pnpm 10.24.0, as the demo's does.
-	packageJSON = `{"name": "template", "private": true, "packageManager": "pnpm@10.24.0"}`
+	// packageJSON names pnpm 10.24.0 and admits Node 22, as the demo's does.
+	packageJSON = `{"name": "template", "private": true, "engines": {"node": "^22.0.0"}, "packageManager": "pnpm@10.24.0"}`
 )
 
 // containerfile is a Containerfile with the lines the command reads, its
@@ -162,7 +163,7 @@ func TestRefuses(t *testing.T) {
 		},
 		"no package.json":   {integrity: integrity, containerfile: good, want: "package.json"},
 		"not json":          {pkg: "packageManager: pnpm", integrity: integrity, containerfile: good, want: "app/package.json"},
-		"not pnpm":          {pkg: `{"packageManager":"yarn@4.0.0"}`, integrity: integrity, containerfile: good, want: "not of the form pnpm@X.Y.Z"},
+		"not pnpm":          {pkg: `{"packageManager":"yarn@4.0.0","engines":{"node":"^22.0.0"}}`, integrity: integrity, containerfile: good, want: "not of the form pnpm@X.Y.Z"},
 		"no packageManager": {pkg: `{"name":"x"}`, integrity: integrity, containerfile: good, want: `packageManager ""`},
 		"sha256 hash": {
 			pkg: `{"packageManager":"pnpm@10.24.0+sha256.` + strings.Repeat("a", 64) + `"}`, integrity: integrity,
@@ -174,6 +175,8 @@ func TestRefuses(t *testing.T) {
 			pkg:       `{"packageManager":"pnpm@10.24.0+sha512.` + strings.Repeat("a", 128) + `"}`,
 			integrity: integrity, containerfile: good, want: "hashes pnpm 10.24.0 as",
 		},
+		"no engines.node":     {pkg: `{"packageManager":"pnpm@10.24.0"}`, integrity: integrity, containerfile: good, want: "no engines.node"},
+		"engines.node unread": {pkg: `{"packageManager":"pnpm@10.24.0","engines":{"node":"~22.19.0"}}`, integrity: integrity, containerfile: good, want: "cannot read"},
 		"an ARG the Containerfile lacks": {
 			integrity: integrity, containerfile: good, want: "ARG OTHER_COMMIT",
 			args: []string{"-package", "https://example.invalid/${OTHER_COMMIT}/package.json"},
@@ -200,6 +203,9 @@ func TestRefuses(t *testing.T) {
 			if after != c.containerfile {
 				t.Errorf("the Containerfile changed:\n%s", after)
 			}
+			if _, err := os.Stat(filepath.Join(dir, boundsFile)); err == nil {
+				t.Errorf("%s was written", boundsFile)
+			}
 		})
 	}
 }
@@ -208,7 +214,7 @@ func TestRefuses(t *testing.T) {
 // sha512 appended, as corepack writes it, gives the same pin.
 func TestCorepackHashMatches(t *testing.T) {
 	t.Parallel()
-	dir := repo(t, containerfile("10.23.0", "00"), `{"packageManager":"pnpm@10.24.0+sha512.`+sum+`"}`)
+	dir := repo(t, containerfile("10.23.0", "00"), `{"packageManager":"pnpm@10.24.0+sha512.`+sum+`","engines":{"node":"^22.0.0"}}`)
 	if code, _, stderr, after := runIn(t, registry(t, integrity, ""), dir); code != 0 || after != containerfile("10.24.0", sum) {
 		t.Errorf("exit %d, Containerfile:\n%s\nstderr:\n%s", code, after, stderr)
 	}
@@ -220,5 +226,115 @@ func TestUsage(t *testing.T) {
 	var out, errs strings.Builder
 	if code := run(t.Context(), []string{"extra"}, sources{}, &out, &errs); code != 2 {
 		t.Errorf("exit %d, want 2", code)
+	}
+}
+
+// nodeRule reads the bounds file in dir, which must hold one rule, and
+// returns it.
+func nodeRule(t *testing.T, dir string) map[string]any {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, boundsFile)) //nolint:gosec // G304: the test's own temporary directory
+	if err != nil {
+		t.Fatal(err)
+	}
+	var preset struct {
+		Schema       string           `json:"$schema"`
+		PackageRules []map[string]any `json:"packageRules"`
+	}
+	if err := json.Unmarshal(b, &preset); err != nil {
+		t.Fatalf("%s: %v\n%s", boundsFile, err, b)
+	}
+	if preset.Schema != "https://docs.renovatebot.com/renovate-schema.json" || len(preset.PackageRules) != 1 {
+		t.Fatalf("%s is not a preset of one rule:\n%s", boundsFile, b)
+	}
+	return preset.PackageRules[0]
+}
+
+// withEngines is packageJSON with engines.node set to engines.
+func withEngines(engines string) string {
+	return `{"name": "template", "private": true, "engines": {"node": "` + engines + `"}, "packageManager": "pnpm@10.24.0"}`
+}
+
+// TestWritesNodeBounds checks the bounds file holds DHI's Node images to
+// the even majors engines.node admits, and that -check then finds
+// nothing stale.
+func TestWritesNodeBounds(t *testing.T) {
+	t.Parallel()
+	src := registry(t, integrity, "")
+	for engines, want := range map[string]string{
+		"^22.0.0":            `/^22\./`,
+		"^22.0.0 || ^24.0.0": `/^(22|24)\./`,
+	} {
+		t.Run(engines, func(t *testing.T) {
+			t.Parallel()
+			dir := repo(t, containerfile("10.24.0", sum), withEngines(engines))
+			if code, _, stderr, _ := runIn(t, src, dir); code != 0 {
+				t.Fatalf("exit %d, want 0; stderr:\n%s", code, stderr)
+			}
+			rule := nodeRule(t, dir)
+			if got := rule["allowedVersions"]; got != want {
+				t.Errorf("allowedVersions %v, want %s", got, want)
+			}
+			names, _ := json.Marshal(rule["matchPackageNames"])
+			if string(names) != `["dhi.io/node"]` {
+				t.Errorf("matchPackageNames %s", names)
+			}
+			if d, _ := rule["description"].(string); !strings.Contains(d, engines) {
+				t.Errorf("the description does not name engines.node %q: %q", engines, d)
+			}
+			if code, stdout, stderr, _ := runIn(t, src, dir, "-check"); code != 0 {
+				t.Errorf("-check after writing: exit %d, want 0; stdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+			}
+		})
+	}
+}
+
+// TestCheckFailsOnStaleBounds checks -check exits 1 when the bounds file
+// is missing or holds another bound, while the Containerfile is current,
+// and writes nothing.
+func TestCheckFailsOnStaleBounds(t *testing.T) {
+	t.Parallel()
+	src := registry(t, integrity, "")
+	pkg := withEngines("^22.0.0 || ^24.0.0")
+	written := repo(t, containerfile("10.24.0", sum), pkg)
+	if code, _, stderr, _ := runIn(t, src, written); code != 0 {
+		t.Fatalf("exit %d; stderr:\n%s", code, stderr)
+	}
+	current, err := os.ReadFile(filepath.Join(written, boundsFile)) //nolint:gosec // G304: the test's own temporary directory
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := strings.Replace(string(current), `/^(22|24)\\./`, `/^22\\./`, 1)
+	if stale == string(current) {
+		t.Fatalf("the bound to replace is not in:\n%s", current)
+	}
+	for name, text := range map[string]*string{"missing": nil, "another bound": &stale} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := repo(t, containerfile("10.24.0", sum), pkg)
+			path := filepath.Join(dir, boundsFile)
+			if text != nil {
+				if err := os.WriteFile(path, []byte(*text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			code, stdout, _, after := runIn(t, src, dir, "-check")
+			if code != 1 {
+				t.Errorf("exit %d, want 1", code)
+			}
+			if !strings.Contains(stdout, boundsFile+" is stale") || !strings.Contains(stdout, `/^(22|24)\\./`) {
+				t.Errorf("stdout does not show the bound it wants:\n%s", stdout)
+			}
+			if after != containerfile("10.24.0", sum) {
+				t.Errorf("the Containerfile changed:\n%s", after)
+			}
+			b, err := os.ReadFile(path) //nolint:gosec // G304: the test's own temporary directory
+			switch {
+			case text == nil && err == nil:
+				t.Errorf("-check wrote %s", boundsFile)
+			case text != nil && string(b) != *text:
+				t.Errorf("-check rewrote %s:\n%s", boundsFile, b)
+			}
+		})
 	}
 }

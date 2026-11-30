@@ -422,7 +422,7 @@ renamed for you. Then, in this order:
      one, written for the layout this leaves. From the repository's root:
      1. `git rm -r cmd internal layers/php layers/dotnet layers/python Containerfile`.
      2. `git mv layers/node/test/* test/`, beside `test/acceptance`.
-     3. `git mv layers/node/Containerfile layers/node/cmd layers/node/internal layers/node/app layers/node/build .`
+     3. `git mv layers/node/Containerfile layers/node/cmd layers/node/internal layers/node/app layers/node/build layers/node/renovate-bounds.json layers/node/renovate-bounds.json.license .`
         Then delete the Containerfile's opening comment, on the layer and
         this move, which no longer holds.
      4. `rm -rf layers`: nothing tracked is left in it, but PHPStan's
@@ -480,18 +480,22 @@ renamed for you. Then, in this order:
          }
          ```
 
-         Hold the images to the Node majors `engines.node` admits as
-         Seerr does, never by a fixed regex: its `divbast-pins` also
-         writes `renovate-bounds.json` from `engines.node`, the even (LTS)
-         majors the range admits, which `-check` holds to it, and its
-         `renovate.json` extends
-         `github>divbast/<repository>//renovate-bounds`. So a new Node
-         major is proposed once the app admits it, and never before. Take
-         that part of Seerr's `cmd/divbast-pins` with it. An app built
-         from an upstream has no `package.json` of its own, so its
+         The images are held to the Node majors `engines.node` admits,
+         never by a fixed regex: `go run ./cmd/divbast-pins` also writes
+         `renovate-bounds.json`, which step 3 moved to the root, from
+         `engines.node`, the even (LTS) majors the range admits, and
+         `-check` holds it there. Add
+         `github>divbast/<repository>//renovate-bounds` to
+         `renovate.json`'s `extends`, naming this repository, as Seerr's
+         does, so a new Node major is proposed once the app admits it,
+         and never before. The template's own `renovate.json` extends
+         none: the file is for the app. The app preset's post-upgrade
+         `divbast-pins` runs when `app/package.json`'s pnpm or
+         `engines.node` moves, so the bound moves with them. An app
+         built from an upstream has no `package.json` of its own, so its
          upstream's manager runs `go run ./cmd/divbast-pins` as a
-         post-upgrade task, as Seerr's does (step 4), and the bound moves
-         with each release. An app that enables the native blocks also
+         post-upgrade task, as Seerr's does (step 4), and the bound
+         moves with each release. An app that enables the native blocks also
          adds Seerr's manager for the toolchain's DHI packages: the
          headers package is not one of them, since the toolchain reads
          its name and version from the `-dev` image's own Node.

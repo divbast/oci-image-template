@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-// Command divbast-pins writes the pnpm the build runs from what the app's
-// package.json names. Lifted from seerr-oci-image's, and generalised.
+// Command divbast-pins writes the pnpm the build runs, and the Node majors
+// Renovate may move the image to, from what the app's package.json names.
+// Lifted from seerr-oci-image's, and generalised.
 //
 // Usage:
 //
@@ -23,17 +24,24 @@
 // adjacent and in that order. A corepack hash in packageManager
 // (pnpm@X.Y.Z+sha512.<hex>) must be the registry's.
 //
-// An app's Renovate runs it in each pull request that moves its upstream,
-// so pnpm moves with the release that names it. With -check it writes
-// nothing, prints what it would change, and exits 1 if anything would
-// change, so CI holds the pin to package.json.
+// Its engines.node gives renovate-bounds.json, in DIR, a Renovate preset
+// an app's renovate.json extends: it holds DHI's Node images to the even
+// (LTS) majors the range admits, so Renovate proposes a new Node major
+// once the app admits it, and never before. The range must be
+// alternatives joined by ||, each ^X.Y.Z, >=X.Y.Z or X.Y.Z, with X.x and
+// X allowed; any other is an error.
+//
+// An app's Renovate runs it in each pull request that moves pnpm or its
+// upstream, so pnpm and the Node bound move with the package.json that
+// names them. With -check it writes nothing, prints what it would change,
+// and exits 1 if anything would change, so CI holds both to package.json.
 //
 // Exit codes:
 //
-//	0  the Containerfile written, or, with -check, already current
-//	1  with -check, the pin is stale; or package.json, its server or the
-//	   registry refused what the pin needs, or the Containerfile could not
-//	   be read, parsed or written
+//	0  the files written, or, with -check, already current
+//	1  with -check, the pin or the bounds file is stale; or package.json,
+//	   its server or the registry refused what they need, engines.node
+//	   could not be read, or a file could not be read, parsed or written
 //	2  the command line is wrong
 package main
 
@@ -47,6 +55,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/signal"
@@ -114,9 +123,14 @@ func run(ctx context.Context, args []string, src sources, stdout, stderr io.Writ
 		complain(stderr, "%v", err)
 		return 1
 	}
-	defer func() { _ = root.Close() }() // the one write is checked where it is made
+	defer func() { _ = root.Close() }() // each write is checked where it is made
 	old, err := root.ReadFile("Containerfile")
 	if err != nil {
+		complain(stderr, "%v", err)
+		return 1
+	}
+	oldBounds, err := root.ReadFile(boundsFile)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		complain(stderr, "%v", err)
 		return 1
 	}
@@ -130,34 +144,70 @@ func run(ctx context.Context, args []string, src sources, stdout, stderr io.Writ
 		complain(stderr, "%v", err)
 		return 1
 	}
-	if bytes.Equal(old, updated) {
-		return 0
+	engines, ok := pkg.Engines["node"]
+	if !ok {
+		complain(stderr, "%s has no engines.node", pkg.from)
+		return 1
 	}
-	was, now := pnpmARGs.Find(old), pnpmARGs.Find(updated)
+	bounds, err := nodeBounds(engines)
+	if err != nil {
+		complain(stderr, "%s: %v", pkg.from, err)
+		return 1
+	}
 	if *check {
+		return checked(stdout, stderr, old, updated, oldBounds, bounds)
+	}
+	for _, f := range []struct {
+		name     string
+		was, now []byte
+		summary  []byte
+	}{
+		{"Containerfile", old, updated, append(pnpmARGs.Find(updated), '\n')},
+		{boundsFile, oldBounds, bounds, bounds},
+	} {
+		if bytes.Equal(f.was, f.now) {
+			continue
+		}
+		if err := root.WriteFile(f.name, f.now, 0o644); err != nil {
+			complain(stderr, "%v", err)
+			return 1
+		}
+		if _, err := fmt.Fprintf(stdout, "wrote %s:\n%s", f.name, f.summary); err != nil {
+			complain(stderr, "write the summary: %v", err)
+			return 1
+		}
+	}
+	return 0
+}
+
+// checked is -check's answer: it prints what is stale, the Containerfile's
+// pnpm pair or the bounds file, and returns the exit code, 1 if either is.
+func checked(stdout, stderr io.Writer, old, updated, oldBounds, bounds []byte) int {
+	code := 0
+	if !bytes.Equal(old, updated) {
+		code = 1
+		was, now := pnpmARGs.Find(old), pnpmARGs.Find(updated)
 		if _, err := fmt.Fprintf(stdout, "Containerfile is stale:\n-%s\n+%s\n",
 			bytes.ReplaceAll(was, []byte("\n"), []byte("\n-")),
 			bytes.ReplaceAll(now, []byte("\n"), []byte("\n+"))); err != nil {
 			complain(stderr, "write the difference: %v", err)
 		}
-		return 1
 	}
-	if err := root.WriteFile("Containerfile", updated, 0o644); err != nil {
-		complain(stderr, "%v", err)
-		return 1
+	if !bytes.Equal(oldBounds, bounds) {
+		code = 1
+		if _, err := fmt.Fprintf(stdout, "%s is stale; it should read:\n%s", boundsFile, bounds); err != nil {
+			complain(stderr, "write the difference: %v", err)
+		}
 	}
-	if _, err := fmt.Fprintf(stdout, "wrote Containerfile:\n%s\n", now); err != nil {
-		complain(stderr, "write the summary: %v", err)
-		return 1
-	}
-	return 0
+	return code
 }
 
 // appPackage is what the command reads of the app's package.json, with
 // where it was read from.
 type appPackage struct {
 	from           string
-	PackageManager string `json:"packageManager"`
+	PackageManager string            `json:"packageManager"`
+	Engines        map[string]string `json:"engines"`
 }
 
 // readPackage reads the package.json at, a path in root or an https URL

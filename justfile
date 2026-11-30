@@ -107,7 +107,9 @@ python-lint:
 # detector; ShellCheck and shfmt over its check scripts; hadolint and
 # docker build --check over its Containerfile; then its pnpm pin, which
 # must be the release app/package.json names, with the registry's sha512,
-# as divbast-pins -check finds it against the npm registry
+# and its renovate-bounds.json, which must be the Node majors its
+# engines.node admits, as divbast-pins -check finds them against the npm
+# registry
 node-lint:
     go test -race -count=1 ./layers/node/...
     shellcheck layers/node/build/*.sh layers/node/build/testdata/runtime/stubs/*.sh

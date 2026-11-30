@@ -391,11 +391,15 @@ name and version from the `-dev` image's own Node.
   exits 0. Its `package.json` names pnpm in `packageManager`, admits
   Node 22 in `engines.node`, has no dependency, and lets no package
   build; `pnpm-lock.yaml` is what pnpm writes for that
-- **`divbast-pins` pins pnpm**, lifted from Seerr's: it reads
-  `app/package.json`, or with `-package` another path or an https URL
-  that names the Containerfile's ARGs as `${NAME}`, asks the npm
+- **`divbast-pins` pins pnpm and bounds Node**, lifted from Seerr's: it
+  reads `app/package.json`, or with `-package` another path or an https
+  URL that names the Containerfile's ARGs as `${NAME}`, asks the npm
   registry for the `packageManager` release, and writes `PNPM_VERSION`
-  and its sha512 into the Containerfile; `-check` holds them to it
+  and its sha512 into the Containerfile; and from `engines.node` it
+  writes `renovate-bounds.json`, a Renovate preset holding DHI's Node
+  images to the even (LTS) majors the range admits, which an app that
+  moves the layer extends, and the template's own `renovate.json` does
+  not. `-check` holds both
 - **`test/packagejson` holds the Containerfile to `package.json`**, as
   Seerr's `test/upstream` holds it to Seerr's: the toolchain's Node is
   one `engines.node` admits, pnpm is the one `packageManager` names, the
