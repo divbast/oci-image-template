@@ -688,7 +688,7 @@ the last one and before its own daily slot.
 | prowlarr | 17:29 | sabnzbd | 17:36 |
 | calibre | 17:43 | pisati | 17:50 |
 | bazarr | 17:57 | native-tools | 18:04 |
-| seerr | 18:11 | | |
+| seerr | 18:11 | chromium | 18:18 |
 
 ## Development
 
