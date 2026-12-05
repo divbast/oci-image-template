@@ -40,7 +40,7 @@ concurrency:
 jobs:
   check:
     name: check
-    uses: divbast/ci/.github/workflows/app-check.yml@e53a41559d52737dfc61155aa30eac70f44f2218 # v5.21.0
+    uses: divbast/ci/.github/workflows/app-check.yml@5ec44e89ff8d598658bb1164f7c3cc894ec9ca62 # v5.22.0
     with:
       # PHPStan over the PHP layer: a Go or .NET app made from the template
       # drops this with layers/php
@@ -94,7 +94,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main'
       && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-    uses: divbast/ci/.github/workflows/app-publish.yml@e53a41559d52737dfc61155aa30eac70f44f2218 # v5.21.0
+    uses: divbast/ci/.github/workflows/app-publish.yml@5ec44e89ff8d598658bb1164f7c3cc894ec9ca62 # v5.22.0
     with:
       image: ghcr.io/divbast/oci-image-template
       version-arg: TEMPLATE_VERSION
