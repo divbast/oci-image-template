@@ -73,9 +73,12 @@ RUN echo "${PNPM_SHA512}  /tmp/pnpm.tgz" | sha512sum -c --quiet - \
 # image's node --version, and the headers installed to its release. A
 # module built against a system library adds that library's -dev
 # package, as Seerr's sqlite3 adds libsqlite3-dev, and the runtime then
-# ships the library, as Seerr's runtimelibs stage does. The stage, as
-# Seerr's apt.toml has it, with the [index] table above it that ci's
-# README describes, and the toolchain FROM below as its image:
+# ships the library, as Seerr's runtimelibs stage does. The stage has
+# this shape, with the [index] table above it that ci's README describes,
+# and the toolchain FROM below as its image. DHI deletes superseded
+# builds, so the versions below go stale: take the current roots and
+# index date from Seerr's apt.toml instead of copying these, then
+# generate the lock:
 #
 #   [[stage]]
 #   name = "toolchain"
@@ -89,7 +92,7 @@ RUN echo "${PNPM_SHA512}  /tmp/pnpm.tgz" | sha512sum -c --quiet - \
 #     "python3=3.13.5-1+deb13u0+dhi0",
 #   ]
 #
-# Then `go -C .ci run ./cmd/divbast-apt-lock -C ..`, with DHI_USERNAME and
+# `go -C .ci run ./cmd/divbast-apt-lock -C ..`, with DHI_USERNAME and
 # DHI_TOKEN set, writes apt.lock.json, and the org preset's Renovate rules
 # move both from there. A new Node major renames the two nodejs-22
 # packages with the images.

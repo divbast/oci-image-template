@@ -389,8 +389,9 @@ renamed for you. Then, in this order:
      2. `git mv layers/python/cmd/* cmd/`, then
         `git mv layers/python/Containerfile layers/python/apt.toml layers/python/apt.lock.json layers/python/apt.lock.json.license layers/python/internal layers/python/app layers/python/python layers/python/ruff.toml layers/python/ty.toml .`
         Then delete the Containerfile's opening comment, on the layer and
-        this move, which no longer holds, and in `apt.toml`'s, the
-        sentence on step 0, with `../layers/python` as `..`: at the root,
+        this move, which no longer holds. In `apt.toml`'s opening comment,
+        delete its last sentence, on step 0, and in the command above it
+        change `-C ../layers/python` to `-C ..`: at the root,
         `go -C .ci run ./cmd/divbast-apt-lock -C ..` writes the lock, and
         `app-lint` checks it.
      3. `rm -rf layers`: nothing tracked is left in it, but PHPStan's
