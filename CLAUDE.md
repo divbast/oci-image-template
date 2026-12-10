@@ -292,23 +292,36 @@ target framework follows its SDK, and no upstream waits on it.
 move into place, and like the others it is linted but never built. Its
 `Containerfile` is a whole one, lifted from sabnzbd-oci-image's, which
 replaces the root one at step 0 and is written for the layout that
-leaves. Each of its images sits where a `FROM` uses it; the toolchain
-stage's DHI packages are pinned too, which the app preset's manager for
-the layer moves here, and the one an app copies from SABnzbd at its
-root. `just lint` runs `python-lint`: ruff format and ruff check, under
-every rule but the four `ruff.toml` lifts, each with its reason, and ty,
-under `ty.toml`, over the demo; then
+leaves. Each of its images sits where a `FROM` uses it. The toolchain
+stage's DHI packages are the roots of the layer's own `apt.toml`, which
+divbast/ci's `divbast-apt-lock` resolves for amd64 and arm64 into
+`apt.lock.json`, every dependency at its exact build and with its
+`.deb`'s sha256; the stage installs exactly that list with ci's
+`apt-locked`, from the named build context `divbast-ci`, which `lint`'s
+`docker build --check` passes as `.ci`. After a change to `apt.toml`,
+`go -C .ci run ./cmd/divbast-apt-lock -C ../layers/python`, with
+`DHI_USERNAME` and `DHI_TOKEN` set, writes the lock again, and ci's
+`app-lint` runs its `-check` over the layer, offline. `just lint` runs
+`python-lint`: ruff format and ruff check, under every rule but the
+four `ruff.toml` lifts, each with its reason, and ty, under `ty.toml`,
+over the demo; then
 `go run ./layers/python/cmd/divbast-pins -C layers/python -check`, which
 reads PyPI. Then hadolint and `docker build --check` over the
 Containerfile. In CI, the lint job first verifies the layer's images,
 through `build.yml`'s `verify-containerfiles`. The Go gates reach the
 layer's probe and lock tool. Its pins move here by the app preset's
 rules for `layers/python`: its `pins.txt` and `requirements.in` by PyPI,
-its toolchain packages by DHI's repository, and each such pull request,
-and a new DHI Python's, runs
+and each such pull request, and a new DHI Python's, runs
 `go run ./layers/python/cmd/divbast-pins -C layers/python`, which
 divbast/ci's Renovate allows, so the locks, and `ty.toml`'s
 `python-version`, are regenerated for those pins and that Python. The
+org preset's managers move `apt.toml`'s roots, its image and its index
+date, and `renovate.json`'s one rule makes each such pull request run
+`go run ./cmd/divbast-ci-checkout` and the command above, which
+divbast/ci's Renovate allows too, so `apt.lock.json` moves with them.
+The preset's own rule for a root `apt.toml` runs the same with `-C ..`,
+and does not reach the layer. `cmd/divbast-ci-checkout/main.go` is a
+byte-for-byte copy of ci's, which `go-lint` checks. The
 wheels a build backend is locked to are the image's own Python's,
 `cp3NN` from the Containerfile's DHI Python, or a stable-ABI wheel for
 it or an older one.
@@ -381,10 +394,9 @@ demo's `engines.node` in one "DHI Node" pull request, a Node major only
 once approved on the Dependency Dashboard; pnpm, from `packageManager`,
 by a pull request that runs
 `go run ./layers/node/cmd/divbast-pins -C layers/node`, which divbast/ci's
-Renovate allows, a pnpm major also once approved; and the native
-block's toolchain packages, commented as they are, with the Python
-layer's. The headers package is not one of them: the block reads its
-name and version from the `-dev` image's own Node.
+Renovate allows, a pnpm major also once approved. The native block's
+toolchain packages are a commented `apt.toml` stage, which Renovate
+does not read until an app writes it into its own `apt.toml`.
 
 - **The demo is the standard library alone.** `app/server.js` serves the
   page on `/` and `ok` on `/healthz`, to GET or HEAD alone, whatever the
@@ -409,11 +421,12 @@ name and version from the `-dev` image's own Node.
   `.pnpmfile.cjs`, `.npmrc` key or `pnpm-workspace.yaml` key it has not
   read can make pnpm fetch, load or run code
 - **Three native blocks wait, commented, for an app with native
-  modules**: the toolchain's DHI packages, with the Node headers
-  package, `nodejs-<major>-dev`, read from the `-dev` image's own Node
-  and checked to be its release; a `native` stage that builds
-  each module with node-gyp against those headers (`--nodedir=/usr`),
-  offline, deletes its `prebuilds/` and what node-gyp leaves, and loads
+  modules**: `apt-locked install toolchain` and the `apt.toml` stage it
+  installs, the toolchain's DHI packages, with the Node headers
+  package, `nodejs-<major>-dev`, held by `match_installed` to the
+  release of the `-dev` image's own Node and checked to be it; a
+  `native` stage that builds each module with node-gyp against those
+  headers (`--nodedir=/usr`), offline, deletes its `prebuilds/` and what node-gyp leaves, and loads
   it; and `check-runtime` with the runtime's loader in a chroot. Each
   comment says how to enable it. `build/check-native.sh`,
   `check-links.sh` and `check-runtime.sh` keep their fixture tests
@@ -489,8 +502,9 @@ Once in place, these hold of it, and of Seerr:
   `ghcr.io/divbast/frankenphp:baikal`, with its pins and the in-build
   checks on them
 - **divbast/renovate-config** holds the presets `renovate.json` extends.
-  `renovate.json` adds nothing of its own: an app adds its upstream's
-  manager and rule there
+  `renovate.json` adds one rule of its own, which runs the Python
+  layer's apt lock command; an app deletes it at step 0, and adds its
+  upstream's manager and rule there
 - **divbast/infra** holds the org's settings, this repository's rulesets
   and its template flag, the `divbast-renovate` App, the `renovate`
   environment and `OCI_IMAGE_TEMPLATE_AUTOMERGE`
@@ -517,7 +531,8 @@ Once in place, these hold of it, and of Seerr:
   lint`, hadolint, `docker build --check`, PHPStan over the PHP layer,
   `dotnet-lint`, hadolint and `docker build --check` over the .NET layer,
   `python-lint` (ruff, ty and the locks check), hadolint and
-  `docker build --check` over the Python layer, and `node-lint` (Go
+  `docker build --check` over the Python layer, `divbast-apt-lock -check`
+  over its apt lock (in `app-lint`), and `node-lint` (Go
   tests, ShellCheck, shfmt, hadolint, `docker build --check` and the pnpm
   pin check) over the Node layer.
   `go-test` runs every Go test under the race detector; the acceptance

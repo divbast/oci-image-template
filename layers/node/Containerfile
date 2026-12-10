@@ -59,23 +59,45 @@ RUN echo "${PNPM_SHA512}  /tmp/pnpm.tgz" | sha512sum -c --quiet - \
 # Native block 1 of 3, for an app with native modules, which the demo has
 # not: the tools node-gyp builds them with, from DHI's own repository
 # alone. Debian's sources are deleted first, so apt takes nothing DHI does
-# not build, and fails on anything it lacks rather than falling back. Each
-# package is pinned, one name=version a line, to DHI's build, which the
-# app preset's Renovate manager for this layer reads here, commented as
-# they are, and the deb manager an app copies from Seerr reads once moved
-# to its root; DHI deletes a superseded build, so a pin can fail the
-# build until Renovate's PR moves it. python3, make, g++ and pkgconf are
-# what node-gyp builds with. nodejs-<major>-dev holds the headers of the
-# image's own Node, so node-gyp downloads none. It is the one package not
-# pinned on a line of its own: its name and version are read from the
-# image, its Node's major from node --version and the release of that
-# major's nodejs-<major> package, which DHI publishes with it, so the
-# digest that pins the image pins the headers too, and a new Node major
-# needs no rename, as Seerr's toolchain does. The check after it holds
-# the headers installed to that release. A module built against a system
-# library adds that library's -dev package, as Seerr's sqlite3 adds
-# libsqlite3-dev, and the runtime then ships the library, as Seerr's
-# runtimelibs stage does.
+# not build, and fails on anything it lacks rather than falling back. The
+# packages are a toolchain stage in the app's apt.toml, at its root,
+# installed by ci's apt-locked at exactly the builds apt.lock.json locks
+# for the architecture, every dependency included, and nothing more;
+# apt-locked comes from the named build context divbast-ci, the .ci
+# checkout, which ci's builds and `just build` pass. python3, make, g++
+# and pkgconf are what node-gyp builds with. nodejs-<major>-dev holds the
+# headers of the image's own Node, so node-gyp downloads none: its
+# match_installed entry gives it the exact version of the nodejs-<major>
+# the image has installed, so the digest that pins the image pins the
+# headers too. The checks before and after hold that package to the
+# image's node --version, and the headers installed to its release. A
+# module built against a system library adds that library's -dev
+# package, as Seerr's sqlite3 adds libsqlite3-dev, and the runtime then
+# ships the library, as Seerr's runtimelibs stage does. The stage, as
+# Seerr's apt.toml has it, with the [index] table above it that ci's
+# README describes, and the toolchain FROM below as its image:
+#
+#   [[stage]]
+#   name = "toolchain"
+#   image = "<the toolchain stage's FROM image>"
+#   kind = "install"
+#   match_installed = ["nodejs-22-dev:nodejs-22"]
+#   packages = [
+#     "g++=4:14.2.0-1+deb13u0+dhi0",
+#     "make=4.4.1-2+deb13u0+dhi1",
+#     "pkgconf=1.8.1-4+deb13u0+dhi1",
+#     "python3=3.13.5-1+deb13u0+dhi0",
+#   ]
+#
+# Then `go -C .ci run ./cmd/divbast-apt-lock -C ..`, with DHI_USERNAME and
+# DHI_TOKEN set, writes apt.lock.json, and the org preset's Renovate rules
+# move both from there. A new Node major renames the two nodejs-22
+# packages with the images.
+#ARG TARGETARCH
+## divbast-ci is the named build context ci's builds pass, which hadolint cannot know
+## hadolint ignore=DL3022
+#COPY --from=divbast-ci share/apt-lock/apt-locked /usr/local/bin/
+#COPY apt.lock.json /tmp/
 #RUN rm /etc/apt/sources.list.d/debian.sources \
 #    && nodever=$(node --version) \
 #    && if [[ ! "${nodever}" =~ ^v([0-9]+)\.[0-9]+\.[0-9]+$ ]]; then \
@@ -88,13 +110,7 @@ RUN echo "${PNPM_SHA512}  /tmp/pnpm.tgz" | sha512sum -c --quiet - \
 #        echo "ERROR: the image's node is ${nodever}, and its nodejs-${major} package ${node}" >&2; \
 #        exit 1; \
 #    fi \
-#    && apt-get update \
-#    && apt-get install -y --no-install-recommends \
-#        g++=4:14.2.0-1+deb13u0+dhi0 \
-#        make=4.4.1-2+deb13u0+dhi1 \
-#        "nodejs-${major}-dev=${node}" \
-#        pkgconf=1.8.1-4+deb13u0+dhi1 \
-#        python3=3.13.5-1+deb13u0+dhi0 \
+#    && apt-locked install toolchain \
 #    && rm -rf /var/lib/apt/lists/* \
 #    && headers=$(dpkg-query --show --showformat='${Version}' "nodejs-${major}-dev") \
 #    && if [[ "${node}" != "${headers}" ]]; then \

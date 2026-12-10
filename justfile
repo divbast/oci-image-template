@@ -72,7 +72,7 @@ lint:
     docker build --check -f layers/dotnet/Containerfile layers/dotnet
     {{ just_executable() }} python-lint
     hadolint layers/python/Containerfile
-    docker build --check -f layers/python/Containerfile layers/python
+    docker build --check --build-context divbast-ci=.ci -f layers/python/Containerfile layers/python
     {{ just_executable() }} node-lint
 
 # The .NET layer's demo, formatted as dotnet format would leave it and built
