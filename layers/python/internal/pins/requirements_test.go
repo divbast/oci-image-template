@@ -81,6 +81,28 @@ func TestNormalizeRequirement(t *testing.T) {
 	}
 }
 
+// TestCommentsAndContinuations is pip's order: a whole-line comment that
+// ends in a backslash is a comment alone, so the requirement after it
+// stays its own, and a comment that comes inside a continuation ends the
+// line there.
+func TestCommentsAndContinuations(t *testing.T) {
+	t.Parallel()
+	text := strings.Join([]string{
+		`# optional extras \`,
+		`six==1.17.0`,
+		`  # indented \`,
+		`idna>=3`,
+		`requests>=2 \`,
+		`  # the comment ends it \`,
+		`urllib3<3`,
+		"",
+	}, "\n")
+	reqs, _, err := ParseRequirements([]byte(text))
+	if want := []string{"six==1.17.0", "idna>=3", "requests>=2", "urllib3<3"}; err != nil || !slices.Equal(reqs, want) {
+		t.Errorf("ParseRequirements() = %q, %v; want %q", reqs, err, want)
+	}
+}
+
 // TestParseRequirementsRefused is each line pyproject.toml has no place
 // for: an option other than -r, and a file that ends mid-line. Each error
 // names the line.

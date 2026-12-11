@@ -76,7 +76,8 @@ func NormalizeRequirement(req string) (string, error) {
 var include = regexp.MustCompile(`^(?:-r|--requirement)(?:\s+|=)(\S+)$`)
 
 // ParseRequirements reads a requirements file: one requirement a line,
-// with comments, blank lines and lines continued by a trailing backslash.
+// with comments, blank lines and lines continued by a trailing backslash,
+// joined as pip joins them.
 // It returns each requirement normalised, in the file's order, and the
 // files its -r lines name, as written. Any other option, such as an
 // index, a constraint file, an editable or a hash, is an error naming the
@@ -91,9 +92,16 @@ func ParseRequirements(text []byte) (reqs, includes []string, err error) {
 		if logical.Len() == 0 {
 			start = n
 		}
-		if more, ok := strings.CutSuffix(line, `\`); ok {
-			logical.WriteString(more + " ")
+		// As pip joins lines: a whole-line comment never continues, even one
+		// that ends in a backslash, so it cannot swallow the next
+		// requirement; any other line that ends in one continues on the next
+		comment := strings.HasPrefix(strings.TrimLeft(line, " \t"), "#")
+		if more, ok := strings.CutSuffix(line, `\`); ok && !comment {
+			logical.WriteString(more)
 			continue
+		}
+		if comment {
+			line = " " + line
 		}
 		logical.WriteString(line)
 		text := stripComment(logical.String())
