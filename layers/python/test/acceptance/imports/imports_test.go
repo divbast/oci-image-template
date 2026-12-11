@@ -52,7 +52,10 @@ func TestImports(t *testing.T) {
 	}
 	res, err := e.Run(t.Context(), t, &harness.RunSpec{
 		Image: image, Network: "none", Confine: harness.Contract(tmpfsSize),
-		Entrypoint: []string{venvPython}, Args: []string{"-I", "-c", script},
+		// -OO, as the image's ENTRYPOINT runs the app, and as the build
+		// compiled the venv's bytecode: a module that needs its docstrings
+		// or asserts fails here as it would in the app
+		Entrypoint: []string{venvPython}, Args: []string{"-I", "-OO", "-c", script},
 	})
 	if err != nil {
 		t.Fatal(err)
