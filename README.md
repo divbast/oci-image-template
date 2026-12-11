@@ -644,11 +644,11 @@ renamed for you. Then, in this order:
    replaced at step 4, names its entry point in the `ENTRYPOINT` and
    `serverArgv`, lists in `python/sources.toml` what it installs beyond
    upstream's requirements, each with its reason, and the build backends
-   its source releases need, and runs `go run ./cmd/divbast-pins`. With no Python of its own left, it also
-   drops ruff and ty, `python-lint`'s first line, `ruff.toml` and
-   `ty.toml`. A Node app deletes the demo, `app/`, which its fetch stage
-   replaced at step 4; names its entry point in
-   `cmd/divbast-template/main.go`'s `node` and in `serverArgv`'s
+   its source releases need, and runs `go run ./cmd/divbast-pins`. With
+   no Python of its own left, it also drops ruff and ty, `python-lint`'s
+   first line, `ruff.toml` and `ty.toml`. A Node app deletes the demo,
+   `app/`, which its fetch stage replaced at step 4; names its entry
+   point in `cmd/divbast-template/main.go`'s `node` and in `serverArgv`'s
    comment, the files and folders it writes in `/config` in `written`,
    and what else it reads in the fixed environment and the
    Containerfile's `ENV`; replaces the probe's two halves with its own;
@@ -752,10 +752,11 @@ the last one and before its own daily slot.
   `docker build --check`, logged in to dhi.io for the .NET, Python and
   Node layers' images, which it reads and, for the .NET layer, runs; and
   the network, since `python-lint` checks the Python layer's project
-  against upstream's requirements files, and `node-lint` the Node layer's pnpm pin against the
-  npm registry. `python-lint` also runs ruff and ty over the layer's
-  demo, and `node-lint` the Node layer's Go tests, ShellCheck and shfmt
-  over its check scripts, hadolint and `docker build --check`.
+  against upstream's requirements files, and `node-lint` the Node
+  layer's pnpm pin against the npm registry. `python-lint` also runs ruff
+  and ty over the layer's demo, and `node-lint` the Node layer's Go
+  tests, ShellCheck and shfmt over its check scripts, hadolint and
+  `docker build --check`.
 - `just ci` runs every gate, the scan included. Run it before committing.
 
 The recipes that call GitHub, pinact's and zizmor's, read a fine-grained

@@ -325,8 +325,9 @@ Python, which uv needs, moves in the same "DHI Python" pull request. uv in
 `mise.toml` and the Containerfile's uv image share the group "uv", but
 the image's bump may come alone: Docker tags carry no release date, so
 the 3-day hold delays only the mise.toml uv, which joins that pull
-request once it is 3 days old. The org preset's managers move `apt.toml`'s roots, its image and its index
-date, and `renovate.json`'s one rule makes each such pull request run
+request once it is 3 days old. The org preset's managers move
+`apt.toml`'s roots, its image and its index date, and `renovate.json`'s
+one rule makes each such pull request run
 `go run ./cmd/divbast-ci-checkout` and
 `go -C .ci run ./cmd/divbast-apt-lock -C ../layers/python`, which
 divbast/ci's Renovate allows too, so `apt.lock.json` moves with them.
@@ -561,10 +562,11 @@ Once in place, these hold of it, and of Seerr:
 - **`mise.toml` is where tool versions are written.** Go, golangci-lint,
   hadolint, ShellCheck, shfmt, ruff, ty, uv, Python, actionlint, reuse,
   just, pinact, trivy, grype, zizmor and cosign are all listed there.
-  Every justfile recipe but `setup`, which installs them, runs through `mise exec`, so a recipe resolves those
-  binaries and not a same-named one on PATH. The recipes that call GitHub,
-  pinact's and zizmor's, take a fine-grained token from `GITHUB_TOKEN` and
-  nothing else, as divbast/ci's README says; CI passes its own
+  Every justfile recipe but `setup`, which installs them, runs through
+  `mise exec`, so a recipe resolves those binaries and not a same-named
+  one on PATH. The recipes that call GitHub, pinact's and zizmor's, take a
+  fine-grained token from `GITHUB_TOKEN` and nothing else, as
+  divbast/ci's README says; CI passes its own
 - **Go builds with the toolchain mise installs and nothing else.**
   `GOTOOLCHAIN=local` keeps `go.mod`'s line from downloading another. And
   `GOFLAGS=-mod=readonly`, because a PHP app made from the template keeps
@@ -576,9 +578,9 @@ Once in place, these hold of it, and of Seerr:
   logged in to dhi.io for the .NET, Python and Node layers' images, which
   `--check` reads and `dotnet-lint` runs; and the network, for the Python
   layer's project check, which reads upstream's requirements files, and
-  the Node layer's pnpm pin check, which reads the npm registry. `--check` is a buildx flag with no
-  podman equivalent, so that gate does not honour `ENGINE` and does not
-  run without dockerd
+  the Node layer's pnpm pin check, which reads the npm registry.
+  `--check` is a buildx flag with no podman equivalent, so that gate does
+  not honour `ENGINE` and does not run without dockerd
 - **The .NET SDK is not in mise.** The demo is linted in the SDK image the
   .NET layer's backend stage pins, which CI verifies first: one SDK pin,
   and no second one in `mise.toml` to disagree with it. `dotnet-lint` runs
