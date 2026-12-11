@@ -93,7 +93,10 @@ build = ["setuptools"]
 			t.Fatal(err)
 		}
 	}
-	env := []string{"UV_OFFLINE=1", "UV_NO_INDEX=1", "UV_FIND_LINKS=" + wheels}
+	// uv resolves from the fixture's wheels alone: offline, so no index is
+	// read, and with a cache of its own, so nothing another run cached
+	// counts as available
+	env := []string{"UV_OFFLINE=1", "UV_FIND_LINKS=" + wheels, "UV_CACHE_DIR=" + t.TempDir()}
 	set = func(text string) {
 		mu.Lock()
 		defer mu.Unlock()
