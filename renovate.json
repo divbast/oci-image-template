@@ -1,4 +1,18 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>divbast/renovate-config", "github>divbast/renovate-config:app"]
+  "extends": ["github>divbast/renovate-config", "github>divbast/renovate-config:app"],
+  "packageRules": [
+    {
+      "description": "The Python layer keeps its apt.toml in layers/python, where the org preset's rule for a root apt.toml does not reach. Whatever moves there, a root, the -dev image or the index date, changes the inputs layers/python/apt.lock.json was resolved from, so the same pull request runs go run ./cmd/divbast-ci-checkout, which puts divbast/ci at its pinned commit into .ci, then divbast-apt-lock from there, pointed at the layer, both of which ci's Renovate allows. The preset's DHI Python group already puts the apt.toml image and the Containerfile FROM it must equal in one branch, which runs every task its updates name. README.md's step 0 deletes this rule with layers/: at an app's root, the preset's rule runs the same commands with -C ..",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": ["layers/python/apt.toml"],
+      "commitMessagePrefix": "build:",
+      "postUpgradeTasks": {
+        "commands": ["go run ./cmd/divbast-ci-checkout", "go -C .ci run ./cmd/divbast-apt-lock -C ../layers/python"],
+        "fileFilters": ["layers/python/apt.lock.json"],
+        "executionMode": "branch",
+        "installTools": { "golang": {} }
+      }
+    }
+  ]
 }

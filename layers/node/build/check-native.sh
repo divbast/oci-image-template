@@ -29,6 +29,7 @@
 # On success it prints the MODULEs, or that there is no native code, and
 # exits 0.
 set -euo pipefail
+shopt -s inherit_errexit
 export LC_ALL=C
 
 FAILED=0

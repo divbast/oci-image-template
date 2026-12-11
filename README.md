@@ -211,7 +211,12 @@ PHP layer's fragment pins the FrankenPHP binary by the digest of
 `ghcr.io/divbast/frankenphp:baikal`, and the .NET, Python and Node
 layers' Containerfiles their Docker Hardened Images by tag and digest;
 the Node layer's pnpm is pinned by version and sha512, which
-`divbast-pins` writes from the demo's `package.json`.
+`divbast-pins` writes from the demo's `package.json`. The Python layer's
+toolchain installs the Debian packages `layers/python/apt.toml` names,
+and only those builds: divbast/ci's `divbast-apt-lock` resolves them,
+every dependency included, for amd64 and arm64, into
+`layers/python/apt.lock.json`, each at its exact build and with its
+`.deb`'s sha256, and ci's `apt-locked` installs exactly that list.
 
 A pin only moves through a pull request, and
 [Renovate](https://docs.renovatebot.com/) opens those. It runs every
@@ -219,8 +224,8 @@ morning, after every merge to `main`, whenever CI finishes on one of its
 branches and when the Dependency Dashboard issue is edited, from
 `.github/workflows/renovate.yml`, as the divbast org's `divbast-renovate`
 GitHub App. Its settings are divbast/renovate-config's shared presets, and
-`renovate.json` adds nothing to them. The pull requests Renovate opens here
-are:
+`renovate.json` adds one rule to them, for the Python layer's apt lock.
+The pull requests Renovate opens here are:
 
 - A new Go release, as a `golang` image, arrives as a pull request that
   moves the builder's tag and digest. A new distroless image arrives as one
@@ -240,18 +245,27 @@ are:
 - The toolchain in `mise.toml` and PHPStan in `layers/php/composer.lock`
   move by pull requests of their own.
 - The Python and Node layers' pins move by the app preset's rules for
-  their paths, `renovate.json` adding nothing. A new DHI Python arrives as
+  their paths. A new DHI Python arrives as
   one pull request for both of the Python layer's images, a pin of its
   `pins.txt` or `requirements.in` as one of its own, and each runs the
   layer's `go run ./layers/python/cmd/divbast-pins -C layers/python`, so
   the locks and `ty.toml`'s `python-version` are regenerated for that
-  Python and those pins in the same pull request. Each layer's toolchain packages move together, as "DHI
-  build packages". A new DHI Node arrives as one pull request for both of
+  Python and those pins in the same pull request. The Python layer's
+  `apt.toml` moves by the org preset's managers: its roots together, as
+  "DHI build packages", its `-dev` image with the Containerfile's, and
+  DHI's index date at most once a day. Each such pull request runs
+  `go run ./cmd/divbast-ci-checkout`, then
+  `go -C .ci run ./cmd/divbast-apt-lock -C ../layers/python`, so
+  `apt.lock.json` moves with it, by `renovate.json`'s one rule: the
+  preset's own rule runs the same for an `apt.toml` at the root alone.
+  `cmd/divbast-ci-checkout/main.go` is a copy of divbast/ci's, byte for
+  byte, which `just lint` checks. A new DHI Node arrives as one pull
+  request for both of
   the Node layer's images and the demo's `engines.node`, a new pnpm in
   its `packageManager` as one that runs the layer's
   `go run ./layers/node/cmd/divbast-pins -C layers/node`, so the
   Containerfile's pnpm pin moves with it. divbast/ci's Renovate allows
-  both commands.
+  each of these commands.
 
 Renovate merges its own pull requests once every check on one has passed,
 while the repository variable `OCI_IMAGE_TEMPLATE_AUTOMERGE` is `enabled`.
@@ -286,8 +300,10 @@ renamed for you. Then, in this order:
 0. **Go, PHP, .NET, Python or Node.** Choose once, first, since every
    step after names the files of one of them. Each of the five deletes
    `layers/`, so
-   `.dockerignore`'s `layers/` line goes too, with its comment, and with
-   it the lint and verification of each layer the app does not move. The
+   `.dockerignore`'s `layers/` line goes too, with its comment, and
+   `renovate.json`'s `packageRules`, whose one rule is the Python layer's
+   apt lock. With `layers/` goes the lint and verification of each layer
+   the app does not move. The
    .NET layer's are the justfile's `dotnet-lint` recipe and the three
    `lint` lines after PHPStan's, which run it, hadolint and
    `docker build --check` on the layer. The Python layer's are the
@@ -305,9 +321,10 @@ renamed for you. Then, in this order:
    they would hide any `bin/` or `obj/` under a `src/` of the app's own
    from git and the build.
    - **A Go app** keeps the Go core: `cmd/template`, `internal/server` and
-     the Containerfile as they are. Delete `layers/`, the justfile's
-     `composer install` and PHPStan lines, and `php: true` on `build.yml`'s
-     `check` job.
+     the Containerfile as they are. Delete `layers/`,
+     `cmd/divbast-ci-checkout`, which only an `apt.toml` needs, the
+     justfile's `composer install` and PHPStan lines, and `php: true` on
+     `build.yml`'s `check` job.
    - **A PHP app** served by FrankenPHP moves `layers/php` into place:
      `git mv layers/php/* .` (its `caddy/`, `php/`, `public/`, `rootfs/`,
      `phpstan.neon` and Composer's files), then deletes `cmd/`,
@@ -367,10 +384,16 @@ renamed for you. Then, in this order:
      [SABnzbd](https://github.com/divbast/sabnzbd-oci-image) is the fully
      tested Python app to follow. The layer's `Containerfile` is a whole
      one, written for the layout this leaves. From the repository's root:
-     1. `git rm -r cmd internal layers/php layers/dotnet layers/node Containerfile`.
-     2. `git mv layers/python/Containerfile layers/python/cmd layers/python/internal layers/python/app layers/python/python layers/python/ruff.toml layers/python/ty.toml .`
+     1. `git rm -r cmd/template internal layers/php layers/dotnet layers/node Containerfile`.
+        `cmd/divbast-ci-checkout` stays, for Renovate's apt lock command.
+     2. `git mv layers/python/cmd/* cmd/`, then
+        `git mv layers/python/Containerfile layers/python/apt.toml layers/python/apt.lock.json layers/python/apt.lock.json.license layers/python/internal layers/python/app layers/python/python layers/python/ruff.toml layers/python/ty.toml .`
         Then delete the Containerfile's opening comment, on the layer and
-        this move, which no longer holds.
+        this move, which no longer holds. In `apt.toml`'s opening comment,
+        delete its last sentence, on step 0, and in the command above it
+        change `-C ../layers/python` to `-C ..`: at the root,
+        `go -C .ci run ./cmd/divbast-apt-lock -C ..` writes the lock, and
+        `app-lint` checks it.
      3. `rm -rf layers`: nothing tracked is left in it, but PHPStan's
         `vendor/` may be.
      4. In `cmd/divbast-template/main.go`, `internal/probe/probe_test.go`,
@@ -384,7 +407,7 @@ renamed for you. Then, in this order:
         `cd layers/python && ` and `-C layers/python`, so it lints the
         root, and run it from `lint`, after the first line. The first
         line's `app-lint` lints the root Containerfile, now the Python
-        one, so `lint`'s comment says
+        one, and its apt lock, so `lint`'s comment says
         the Docker daemon must be logged in to dhi.io for its images, and
         that the lint needs the network, for the locks.
      6. On `build.yml`'s `check` job, delete `php: true` and
@@ -401,9 +424,8 @@ renamed for you. Then, in this order:
      8. In `test/acceptance/serves_test.go`, delete `"/healthz"` from
         `refused`, and check with `harness.StatusIs` that GET `/healthz`
         answers 200. The comments follow here too.
-     9. In `renovate.json`, add SABnzbd's managers for `python/pins.txt`
-        and for the toolchain stage's DHI packages, with their
-        `packageRules`, and add
+     9. In `renovate.json`, add SABnzbd's manager for `python/pins.txt`,
+        with its `packageRules`, and add
         `github>divbast/<repository>//python/renovate-bounds` to its
         `extends`, naming this repository: the bounds divbast-pins writes,
         so Renovate proposes no pin the build would refuse. A pull request
@@ -414,17 +436,23 @@ renamed for you. Then, in this order:
         `python-version` is set to it, so a new Python minor leaves them
         stale until it runs. Its `fileFilters` take `python/**` and
         `ty.toml`. The app preset's rules for
-        `layers/python` show both. A toolchain pin DHI has since deleted
-        fails the build until Renovate's first run moves it.
+        `layers/python` show both. The org preset moves `apt.toml` and
+        regenerates `apt.lock.json` at the root with no rule of the app's.
+        A root DHI has since deleted fails the lock until Renovate's first
+        run moves it.
      10. Give the app's entry in divbast/infra `dhi = true`, which writes
          the DHI login the workflows pass.
    - **A Node app** moves `layers/node` into place, over the Go core;
      [Seerr](https://github.com/divbast/seerr-oci-image) is the fully
      tested Node app to follow. The layer's `Containerfile` is a whole
      one, written for the layout this leaves. From the repository's root:
-     1. `git rm -r cmd internal layers/php layers/dotnet layers/python Containerfile`.
-     2. `git mv layers/node/test/* test/`, beside `test/acceptance`.
-     3. `git mv layers/node/Containerfile layers/node/cmd layers/node/internal layers/node/app layers/node/build layers/node/renovate-bounds.json layers/node/renovate-bounds.json.license .`
+     1. `git rm -r cmd/template internal layers/php layers/dotnet layers/python Containerfile`.
+        An app that enables the native blocks keeps
+        `cmd/divbast-ci-checkout`, for Renovate's apt lock command;
+        another deletes it too.
+     2. `git mv layers/node/test/* test/`, beside `test/acceptance`, and
+        `git mv layers/node/cmd/* cmd/`.
+     3. `git mv layers/node/Containerfile layers/node/internal layers/node/app layers/node/build layers/node/renovate-bounds.json layers/node/renovate-bounds.json.license .`
         Then delete the Containerfile's opening comment, on the layer and
         this move, which no longer holds.
      4. `rm -rf layers`: nothing tracked is left in it, but PHPStan's
@@ -497,10 +525,10 @@ renamed for you. Then, in this order:
          built from an upstream has no `package.json` of its own, so its
          upstream's manager runs `go run ./cmd/divbast-pins` as a
          post-upgrade task, as Seerr's does (step 4), and the bound
-         moves with each release. An app that enables the native blocks also
-         adds Seerr's manager for the toolchain's DHI packages: the
-         headers package is not one of them, since the toolchain reads
-         its name and version from the `-dev` image's own Node.
+         moves with each release. An app that enables the native blocks
+         also writes the `apt.toml` its first block's comment shows, as
+         Seerr's, and generates `apt.lock.json` from it; the org preset
+         then moves both, with no rule of the app's.
      11. Give the app's entry in divbast/infra `dhi = true`, which writes
          the DHI login the workflows pass.
 1. **Names.** Pick the app's name, `<app>`: the image will be
