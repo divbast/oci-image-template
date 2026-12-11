@@ -257,7 +257,10 @@ The pull requests Renovate opens here are:
   are generated, and its lock file maintenance runs `uv lock --upgrade`
   on Mondays and Tuesdays; `exclude-newer` holds every resolve to
   releases at least 3 days old. uv in `mise.toml` and the
-  Containerfile's uv image move together. The Python layer's
+  Containerfile's uv image share the group "uv", but the image's bump
+  may come alone: Docker tags carry no release date, so the 3-day hold
+  delays only the mise.toml uv, which joins that pull request once it is
+  3 days old. The Python layer's
   `apt.toml` moves by the org preset's managers: its roots together, as
   "DHI build packages", its `-dev` image with the Containerfile's, and
   DHI's index date at most once a day. Each such pull request runs
@@ -316,9 +319,9 @@ renamed for you. Then, in this order:
    `docker build --check` on the layer. The Python layer's are the
    justfile's `python-lint` recipe and the three `lint` lines after those,
    which run it, hadolint and `docker build --check` on that layer, and
-   `mise.toml`'s ruff, ty, uv and Python, with their comments. The Node layer's are
-   the justfile's `node-lint` recipe and the `lint` line after those,
-   which runs it. What `lint`'s comment
+   `mise.toml`'s ruff, ty, uv and Python, with their comments. The Node
+   layer's are the justfile's `node-lint` recipe and the `lint` line after
+   those, which runs it. What `lint`'s comment
    says of the layers, dhi.io and the network goes with them, and so does
    `verify-containerfiles` on `build.yml`'s `check` job, with its comment.
    An app other than a .NET one drops the lines for a local dotnet build's
@@ -442,8 +445,9 @@ renamed for you. Then, in this order:
         on a pull request that moves `dhi.io/python`, so
         `pyproject.toml`'s `requires-python`, `uv.lock` and `ty.toml`'s
         `python-version` move to the new Python. Its `fileFilters` take
-        `pyproject.toml`, `uv.lock` and `ty.toml`. The org preset moves `apt.toml` and
-        regenerates `apt.lock.json` at the root with no rule of the app's.
+        `pyproject.toml`, `uv.lock` and `ty.toml`. The org preset moves
+        `apt.toml` and regenerates `apt.lock.json` at the root with no rule
+        of the app's.
         A root DHI has since deleted fails the lock until Renovate's first
         run moves it.
      10. Give the app's entry in divbast/infra `dhi = true`, which writes

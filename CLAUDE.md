@@ -25,8 +25,8 @@ Containerfile, demo app, health probe and build-stage checks; and beside
 the Python layer: its whole Containerfile, demo, health probe, project
 tool, uv project and import test; and beside the Node layer: its whole
 Containerfile, demo, PID 1 and health probe, pnpm pin tool and
-build-stage checks. The pipeline
-around it is shared, and reaches this repository at a pinned commit:
+build-stage checks. The pipeline around it is shared, and reaches this
+repository at a pinned commit:
 [Where the shared parts live](#where-the-shared-parts-live) says what comes
 from where.
 
@@ -322,8 +322,10 @@ held 3 days by `exclude-newer`. A new DHI Python runs
 divbast/ci's Renovate allows, so `pyproject.toml`'s `requires-python`,
 `uv.lock` and `ty.toml`'s `python-version` move with it, and `mise.toml`'s
 Python, which uv needs, moves in the same "DHI Python" pull request. uv in
-`mise.toml` and the Containerfile's uv image move together, as "uv". The
-org preset's managers move `apt.toml`'s roots, its image and its index
+`mise.toml` and the Containerfile's uv image share the group "uv", but
+the image's bump may come alone: Docker tags carry no release date, so
+the 3-day hold delays only the mise.toml uv, which joins that pull
+request once it is 3 days old. The org preset's managers move `apt.toml`'s roots, its image and its index
 date, and `renovate.json`'s one rule makes each such pull request run
 `go run ./cmd/divbast-ci-checkout` and
 `go -C .ci run ./cmd/divbast-apt-lock -C ../layers/python`, which
@@ -557,9 +559,9 @@ Once in place, these hold of it, and of Seerr:
 ## Where the toolchain comes from
 
 - **`mise.toml` is where tool versions are written.** Go, golangci-lint,
-  hadolint, ShellCheck, shfmt, ruff, ty, uv, Python, actionlint, reuse, just, pinact,
-  trivy, grype, zizmor and cosign are all listed there. Every justfile recipe but `setup`, which
-  installs them, runs through `mise exec`, so a recipe resolves those
+  hadolint, ShellCheck, shfmt, ruff, ty, uv, Python, actionlint, reuse,
+  just, pinact, trivy, grype, zizmor and cosign are all listed there.
+  Every justfile recipe but `setup`, which installs them, runs through `mise exec`, so a recipe resolves those
   binaries and not a same-named one on PATH. The recipes that call GitHub,
   pinact's and zizmor's, take a fine-grained token from `GITHUB_TOKEN` and
   nothing else, as divbast/ci's README says; CI passes its own
