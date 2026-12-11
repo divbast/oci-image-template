@@ -62,7 +62,7 @@ ci-checkout:
 
 # Every lint gate. Needs a running Docker daemon, for docker build --check
 # and the .NET layer's lint, logged in to dhi.io for the .NET, Python and
-# Node layers' images, and the network, for the Python layer's locks and
+# Node layers' images, and the network, for the Python layer's project and
 # the Node layer's pnpm pin
 lint:
     {{ just_executable() }} ci-fresh actions-check workflow-audit actionlint shell-lint go-lint go-test reuse-lint app-lint
@@ -94,10 +94,12 @@ dotnet-lint:
         -v "${PWD}/layers/dotnet/src:/src:ro" --entrypoint bash "${image}" -euo pipefail -c \
         'cp -R /src /tmp/src; cd /tmp/src/Template; dotnet format --verify-no-changes; dotnet build -warnaserror'
 
-# The Python layer's demo, formatted as ruff format leaves it, under every
-# ruff rule but the few its ruff.toml lifts, and type-checked by ty, with
-# no cache written to the checkout; then its locks, which must be what its
-# pins give, as divbast-pins -check finds them against PyPI
+# The Python layer's demo and import test script, formatted as ruff format
+# leaves them, under every ruff rule but the few its ruff.toml lifts, and
+# type-checked by ty, with no cache written to the checkout; then its uv
+# project, whose pyproject.toml must be what python/sources.toml gives, as
+# divbast-pins -check finds it against upstream's requirements files, and
+# whose uv.lock uv must find current, offline
 python-lint:
     cd layers/python && ruff format --no-cache --check . && ruff check --no-cache . && ty check .
     go run ./layers/python/cmd/divbast-pins -C layers/python -check
