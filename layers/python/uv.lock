@@ -1,0 +1,23 @@
+version = 1
+revision = 5
+requires-python = "==3.15.*"
+resolution-markers = [
+    "platform_python_implementation == 'CPython' and sys_platform == 'linux'",
+]
+supported-markers = [
+    "platform_python_implementation == 'CPython' and sys_platform == 'linux'",
+]
+
+[options]
+exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
+exclude-newer-span = "P3D"
+
+[[package]]
+name = "image"
+version = "0"
+source = { virtual = "." }
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+build = []

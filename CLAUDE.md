@@ -22,9 +22,10 @@ What makes the image this app's lives here: the Containerfile, the app
 PHP layer: its Containerfile fragment, Caddy and PHP configuration, page,
 and health probe and endpoint; beside the .NET layer: its whole
 Containerfile, demo app, health probe and build-stage checks; and beside
-the Python layer: its whole Containerfile, demo, health probe, lock tool
-and locks; and beside the Node layer: its whole Containerfile, demo, PID
-1 and health probe, pnpm pin tool and build-stage checks. The pipeline
+the Python layer: its whole Containerfile, demo, health probe, project
+tool, uv project and import test; and beside the Node layer: its whole
+Containerfile, demo, PID 1 and health probe, pnpm pin tool and
+build-stage checks. The pipeline
 around it is shared, and reaches this repository at a pinned commit:
 [Where the shared parts live](#where-the-shared-parts-live) says what comes
 from where.
@@ -304,68 +305,78 @@ divbast/ci's `divbast-apt-lock` resolves for amd64 and arm64 into
 `app-lint` runs its `-check` over the layer, offline. `just lint` runs
 `python-lint`: ruff format and ruff check, under every rule but the
 four `ruff.toml` lifts, each with its reason, and ty, under `ty.toml`,
-over the demo; then
+over the demo and the import test's script; then
 `go run ./layers/python/cmd/divbast-pins -C layers/python -check`, which
-reads PyPI. Then hadolint and `docker build --check` over the
-Containerfile. In CI, the lint job first verifies the layer's images,
-through `build.yml`'s `verify-containerfiles`. The Go gates reach the
-layer's probe and lock tool. Its pins move here by the app preset's
-rules for `layers/python`: its `pins.txt` and `requirements.in` by PyPI,
-and each such pull request, and a new DHI Python's, runs
+reads the upstream requirements files `python/sources.toml` names, and
+has uv check `uv.lock` offline. Then hadolint and `docker build --check`
+over the Containerfile. In CI, the lint job first verifies the layer's
+images, through `build.yml`'s `verify-containerfiles`. The Go gates reach
+the layer's probe, project tool and import test, whose tests run uv and
+python3 from `mise.toml`. Its Python packages move here by the app
+preset's rules for `layers/python`: Renovate's `pep621` manager reads
+`pyproject.toml` with `rangeStrategy` `in-range-only`, so it moves
+`uv.lock` within the ranges and never rewrites a generated one, and its
+lock file maintenance runs `uv lock --upgrade` on Mondays and Tuesdays,
+held 3 days by `exclude-newer`. A new DHI Python runs
 `go run ./layers/python/cmd/divbast-pins -C layers/python`, which
-divbast/ci's Renovate allows, so the locks, and `ty.toml`'s
-`python-version`, are regenerated for those pins and that Python. The
+divbast/ci's Renovate allows, so `pyproject.toml`'s `requires-python`,
+`uv.lock` and `ty.toml`'s `python-version` move with it, and `mise.toml`'s
+Python, which uv needs, moves in the same "DHI Python" pull request. uv in
+`mise.toml` and the Containerfile's uv image move together, as "uv". The
 org preset's managers move `apt.toml`'s roots, its image and its index
 date, and `renovate.json`'s one rule makes each such pull request run
-`go run ./cmd/divbast-ci-checkout` and the command above, which
+`go run ./cmd/divbast-ci-checkout` and
+`go -C .ci run ./cmd/divbast-apt-lock -C ../layers/python`, which
 divbast/ci's Renovate allows too, so `apt.lock.json` moves with them.
 The preset's own rule for a root `apt.toml` runs the same with `-C ..`,
 and does not reach the layer. `cmd/divbast-ci-checkout/main.go` is a
-byte-for-byte copy of ci's, which `go-lint` checks. The
-wheels a build backend is locked to are the image's own Python's,
-`cp3NN` from the Containerfile's DHI Python, or a stable-ABI wheel for
-it or an older one.
+byte-for-byte copy of ci's, which `go-lint` checks.
 
 - **The demo is the standard library alone.** `app/server.py` serves the
   page on `/` and `ok` on `/healthz`, to GET or HEAD alone, whatever the
   query, and an empty 404 to everything else, on 8080 on every address,
   or every IPv4 one where the kernel has no IPv6. As PID 1 it handles
   SIGTERM itself, finishes what it is answering, and exits 0
-- **`divbast-pins` locks the Python packages**, lifted from SABnzbd's and
-  generalised. `python/requirements.in` holds the app's own requirements,
-  or one `-r` line naming its upstream's `requirements.txt`: an https URL
-  at a full commit, written with the Containerfile's ARGs as `${NAME}`.
-  `python/pins.txt` pins what those leave unpinned or out, and the build
-  backends, each under a comment of its kind. It writes
-  `requirements.lock`, `build.lock`, `files.txt` and
-  `renovate-bounds.json`, sets `ty.toml`'s `python-version` to the
-  Containerfile's Python, and `-check` holds them all. The bounds are
-  a Renovate preset, which an app's `renovate.json` extends: for each pin,
-  every specifier upstream and the locks' packages ask of it, read as
-  `pip check` reads their `Requires-Dist` (no `extra`, CPython on Linux,
-  either architecture), with a rule only where one could refuse a newer
-  version, and a group for a pin that asks another for its own version.
-  A marker or specifier it cannot read is an error, since Renovate
-  refuses a whole config over one bad `allowedVersions`. A source build's
-  own requirements are in its sdist alone, so such a bound is a
-  hand-written rule. Nothing resolves dependencies: every package is
-  named, and the build's `pip check` fails on one that is not. Given
-  SABnzbd's inputs, it writes SABnzbd's locks, byte for byte but the
-  header; SABnzbd's own copy also writes unrar's checksum, a native tool's
-  pin being the app's to add. The demo needs no package, so its locks
-  hold their headers alone
+- **The Python packages are a uv project.** `python/sources.toml` names
+  upstream's own requirements files, each an https URL at a full commit
+  written with the Containerfile's ARGs as `${NAME}`; `extra`, the
+  requirements the app adds, each with its reason; and `build`, the build
+  backends. `divbast-pins` fetches each file, and those its `-r` lines
+  name, with three attempts, each retry logged; writes `pyproject.toml`:
+  upstream's requirements, normalised, then `extra`'s, as the
+  dependencies, `build` as a dependency group, `requires-python` the
+  Containerfile's Python, and `[tool.uv]` `exclude-newer = "3 days"` and
+  `environments` CPython on Linux alone; then has uv resolve it into
+  `uv.lock`, in a copy, so a set uv cannot solve fails with uv's message
+  and writes nothing. It sets `ty.toml`'s `python-version` too. `-check`
+  holds `pyproject.toml` and `ty.toml` to the sources, then runs
+  `uv lock --check --offline`. An option in a requirements file other
+  than `-r`, a direct reference, or a key `sources.toml` does not know is
+  an error. The demo needs no package, so each list is empty
+- **Every top-level module the venv installs imports.**
+  `test/acceptance/imports` lists, from each `*.dist-info/RECORD` in the
+  image's venv, the top-level modules every distribution installs, and
+  imports each with the venv's Python under the contract's confinement
+  and no network; a failure names the module and its distribution. Step 0
+  moves it beside the acceptance suite. A module that legitimately cannot
+  import is for review, never an exclusion list
 
 Once in place, these hold of it, and of SABnzbd:
 
 - **Every stage is a Docker Hardened Image, by digest**, its signature
   verified first, and every apt package a stage installs is DHI's: the
   toolchain stage deletes Debian's sources first
-- **No package's code runs with the network on.** Each file is fetched
-  by its sha256 with curl and checked, then pip builds and installs
-  offline: source releases with `--no-build-isolation
-  --check-build-dependencies`, from a build venv that never ships, into
-  `/app/venv`, which holds no pip, passes `pip check`, and is compiled for
-  `-OO` with bytecode that needs no timestamps
+- **Every file is checked against `uv.lock`'s sha256s, and builds run
+  offline.** uv, by digest, exports the lock. pip fetches each file and
+  checks its hash: the build backends as wheels alone, into a build venv
+  that never ships; the app's packages as pure wheels, or else as source
+  releases. While fetching a source release, pip reads its metadata by
+  running its build backend, from the build venv with
+  `--no-build-isolation`, with the network on: that is the one place a
+  package's code runs online. Everything after is offline: source
+  releases build with `--no-build-isolation --check-build-dependencies`
+  into `/app/venv`, which holds no pip, passes `pip check`, and is
+  compiled for `-OO` with bytecode that needs no timestamps
 - **One port, 8080, with health beside the page.** The app is PID 1 on
   the runtime's Python. It cannot host a probe subcommand, so the probe,
   `divbast-template`, is a static Go binary of its own, which the
@@ -530,7 +541,7 @@ Once in place, these hold of it, and of Seerr:
   `golangci-lint fmt --diff` and `golangci-lint run`), `go-test`, `reuse
   lint`, hadolint, `docker build --check`, PHPStan over the PHP layer,
   `dotnet-lint`, hadolint and `docker build --check` over the .NET layer,
-  `python-lint` (ruff, ty and the locks check), hadolint and
+  `python-lint` (ruff, ty and the project check), hadolint and
   `docker build --check` over the Python layer, `divbast-apt-lock -check`
   over its apt lock (in `app-lint`), and `node-lint` (Go
   tests, ShellCheck, shfmt, hadolint, `docker build --check` and the pnpm
@@ -546,7 +557,7 @@ Once in place, these hold of it, and of Seerr:
 ## Where the toolchain comes from
 
 - **`mise.toml` is where tool versions are written.** Go, golangci-lint,
-  hadolint, ShellCheck, shfmt, ruff, ty, actionlint, reuse, just, pinact,
+  hadolint, ShellCheck, shfmt, ruff, ty, uv, Python, actionlint, reuse, just, pinact,
   trivy, grype, zizmor and cosign are all listed there. Every justfile recipe but `setup`, which
   installs them, runs through `mise exec`, so a recipe resolves those
   binaries and not a same-named one on PATH. The recipes that call GitHub,
@@ -562,8 +573,8 @@ Once in place, these hold of it, and of Seerr:
 - **`just lint` needs a running Docker daemon**, for `docker build --check`,
   logged in to dhi.io for the .NET, Python and Node layers' images, which
   `--check` reads and `dotnet-lint` runs; and the network, for the Python
-  layer's locks check, which reads PyPI, and the Node layer's pnpm pin
-  check, which reads the npm registry. `--check` is a buildx flag with no
+  layer's project check, which reads upstream's requirements files, and
+  the Node layer's pnpm pin check, which reads the npm registry. `--check` is a buildx flag with no
   podman equivalent, so that gate does not honour `ENGINE` and does not
   run without dockerd
 - **The .NET SDK is not in mise.** The demo is linted in the SDK image the

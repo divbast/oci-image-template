@@ -51,12 +51,15 @@ the lint runs any of them.
 
 The Python layer runs a Python app on Docker Hardened Images' Python
 runtime, which holds Python and no shell or package manager, from a venv
-built in their Python `-dev` image. The venv's packages come from hash
-locks, `python/requirements.lock` and `python/build.lock`, which
-`go run ./cmd/divbast-pins` writes from `python/requirements.in` and
-`python/pins.txt`: every file is fetched by its sha256 first, then, with
-no network, the pure packages install from their wheels and the ones
-with C or Rust code build from source. The demo needs none. Its health
+built in their Python `-dev` image. The venv's packages are a uv project:
+`go run ./cmd/divbast-pins` writes `pyproject.toml` from upstream's own
+requirements files and the app's extra ones, which
+`python/sources.toml` names, and uv resolves it into `uv.lock`, taking
+no release younger than 3 days. The build fetches every file `uv.lock`
+names by its sha256; then, with no network, the pure packages install
+from their wheels and the ones with C or Rust code build from source,
+and a test imports every module the venv installs. The demo needs
+none. Its health
 probe is a static Go binary on the standard library, built in their Go
 image. All three are pinned by digest, and CI checks Docker's signature
 on each before the lint reads any of them.
@@ -245,12 +248,16 @@ The pull requests Renovate opens here are:
 - The toolchain in `mise.toml` and PHPStan in `layers/php/composer.lock`
   move by pull requests of their own.
 - The Python and Node layers' pins move by the app preset's rules for
-  their paths. A new DHI Python arrives as
-  one pull request for both of the Python layer's images, a pin of its
-  `pins.txt` or `requirements.in` as one of its own, and each runs the
+  their paths. A new DHI Python arrives as one pull request for both of
+  the Python layer's images and `mise.toml`'s Python, which runs the
   layer's `go run ./layers/python/cmd/divbast-pins -C layers/python`, so
-  the locks and `ty.toml`'s `python-version` are regenerated for that
-  Python and those pins in the same pull request. The Python layer's
+  `pyproject.toml`, `uv.lock` and `ty.toml`'s `python-version` move to
+  that Python in the same pull request. Renovate's `pep621` manager moves
+  `uv.lock` within `pyproject.toml`'s ranges, and never the ranges, which
+  are generated, and its lock file maintenance runs `uv lock --upgrade`
+  on Mondays and Tuesdays; `exclude-newer` holds every resolve to
+  releases at least 3 days old. uv in `mise.toml` and the
+  Containerfile's uv image move together. The Python layer's
   `apt.toml` moves by the org preset's managers: its roots together, as
   "DHI build packages", its `-dev` image with the Containerfile's, and
   DHI's index date at most once a day. Each such pull request runs
@@ -309,7 +316,7 @@ renamed for you. Then, in this order:
    `docker build --check` on the layer. The Python layer's are the
    justfile's `python-lint` recipe and the three `lint` lines after those,
    which run it, hadolint and `docker build --check` on that layer, and
-   `mise.toml`'s ruff and ty, with their comment. The Node layer's are
+   `mise.toml`'s ruff, ty, uv and Python, with their comments. The Node layer's are
    the justfile's `node-lint` recipe and the `lint` line after those,
    which runs it. What `lint`'s comment
    says of the layers, dhi.io and the network goes with them, and so does
@@ -387,7 +394,8 @@ renamed for you. Then, in this order:
      1. `git rm -r cmd/template internal layers/php layers/dotnet layers/node Containerfile`.
         `cmd/divbast-ci-checkout` stays, for Renovate's apt lock command.
      2. `git mv layers/python/cmd/* cmd/`, then
-        `git mv layers/python/Containerfile layers/python/apt.toml layers/python/apt.lock.json layers/python/apt.lock.json.license layers/python/internal layers/python/app layers/python/python layers/python/ruff.toml layers/python/ty.toml .`
+        `git mv layers/python/Containerfile layers/python/apt.toml layers/python/apt.lock.json layers/python/apt.lock.json.license layers/python/pyproject.toml layers/python/pyproject.toml.license layers/python/uv.lock layers/python/uv.lock.license layers/python/internal layers/python/app layers/python/python layers/python/ruff.toml layers/python/ty.toml .`
+        and `git mv layers/python/test/acceptance/imports test/acceptance/`.
         Then delete the Containerfile's opening comment, on the layer and
         this move, which no longer holds. In `apt.toml`'s opening comment,
         delete its last sentence, on step 0, and in the command above it
@@ -409,7 +417,9 @@ renamed for you. Then, in this order:
         line's `app-lint` lints the root Containerfile, now the Python
         one, and its apt lock, so `lint`'s comment says
         the Docker daemon must be logged in to dhi.io for its images, and
-        that the lint needs the network, for the locks.
+        that the lint needs the network, for upstream's requirements
+        files. In `ruff.toml`, the import test's script moves with it:
+        its per-file ignore names `test/acceptance/imports/imports.py`.
      6. On `build.yml`'s `check` job, delete `php: true` and
         `verify-containerfiles`, each with its comment. `dhi-username` and
         `DHI_TOKEN` stay, since the build reads dhi.io now.
@@ -424,19 +434,15 @@ renamed for you. Then, in this order:
      8. In `test/acceptance/serves_test.go`, delete `"/healthz"` from
         `refused`, and check with `harness.StatusIs` that GET `/healthz`
         answers 200. The comments follow here too.
-     9. In `renovate.json`, add SABnzbd's manager for `python/pins.txt`,
-        with its `packageRules`, and add
-        `github>divbast/<repository>//python/renovate-bounds` to its
-        `extends`, naming this repository: the bounds divbast-pins writes,
-        so Renovate proposes no pin the build would refuse. A pull request
-        that moves a pin runs `go run ./cmd/divbast-pins`, so the locks
-        and the bounds move with it, which divbast/ci's Renovate allows,
-        and so does one that moves `dhi.io/python`: the locks are
-        generated for the image's Python, and name it, and `ty.toml`'s
-        `python-version` is set to it, so a new Python minor leaves them
-        stale until it runs. Its `fileFilters` take `python/**` and
-        `ty.toml`. The app preset's rules for
-        `layers/python` show both. The org preset moves `apt.toml` and
+     9. In `renovate.json`, add the app preset's rules for
+        `layers/python` with the paths at the root: the `pep621` manager
+        for `pyproject.toml`, with `rangeStrategy` `in-range-only`, since
+        divbast-pins generates its ranges, and the rule that runs
+        `go run ./cmd/divbast-pins`, which divbast/ci's Renovate allows,
+        on a pull request that moves `dhi.io/python`, so
+        `pyproject.toml`'s `requires-python`, `uv.lock` and `ty.toml`'s
+        `python-version` move to the new Python. Its `fileFilters` take
+        `pyproject.toml`, `uv.lock` and `ty.toml`. The org preset moves `apt.toml` and
         regenerates `apt.lock.json` at the root with no rule of the app's.
         A root DHI has since deleted fails the lock until Renovate's first
         run moves it.
@@ -588,9 +594,10 @@ renamed for you. Then, in this order:
    backend stage's `COPY src/ ./`, as Prowlarr's does. A Python app's
    replaces the fetch stage's `COPY app/ /app/template/`, as SABnzbd's
    does. One built from an upstream that ships a `requirements.txt` names
-   it in `python/requirements.in`, by its one `-r` line at the commit
-   `ARG`, and Renovate's post-upgrade task for the upstream runs
-   `go run ./cmd/divbast-pins`, so the locks move with each release. A
+   it in `python/sources.toml`'s `requirements`, at the commit `ARG`, and
+   Renovate's post-upgrade task for the upstream runs
+   `go run ./cmd/divbast-pins`, so `pyproject.toml` and `uv.lock` move
+   with each release. A
    Node app's replaces the fetch stage's `COPY app/…`, as Seerr's does.
    In `cmd/divbast-pins/main.go`, its `-package` flag's default becomes
    the upstream's `package.json` URL, its commit written as the ARG's
@@ -631,9 +638,9 @@ renamed for you. Then, in this order:
    `Template/Template.csproj`, and its apphost wherever `/app/bin/Template`
    is named. A Python app deletes the demo, `app/`, which its fetch stage
    replaced at step 4, names its entry point in the `ENTRYPOINT` and
-   `serverArgv`, lists what it installs in `python/requirements.in` and
-   what that leaves out in `python/pins.txt`, and runs
-   `go run ./cmd/divbast-pins`. With no Python of its own left, it also
+   `serverArgv`, lists in `python/sources.toml` what it installs beyond
+   upstream's requirements, each with its reason, and the build backends
+   its source releases need, and runs `go run ./cmd/divbast-pins`. With no Python of its own left, it also
    drops ruff and ty, `python-lint`'s first line, `ruff.toml` and
    `ty.toml`. A Node app deletes the demo, `app/`, which its fetch stage
    replaced at step 4; names its entry point in
@@ -740,8 +747,8 @@ the last one and before its own daily slot.
 - `just lint` runs every lint gate, and needs a running Docker daemon, for
   `docker build --check`, logged in to dhi.io for the .NET, Python and
   Node layers' images, which it reads and, for the .NET layer, runs; and
-  the network, since `python-lint` checks the Python layer's locks
-  against PyPI, and `node-lint` the Node layer's pnpm pin against the
+  the network, since `python-lint` checks the Python layer's project
+  against upstream's requirements files, and `node-lint` the Node layer's pnpm pin against the
   npm registry. `python-lint` also runs ruff and ty over the layer's
   demo, and `node-lint` the Node layer's Go tests, ShellCheck and shfmt
   over its check scripts, hadolint and `docker build --check`.

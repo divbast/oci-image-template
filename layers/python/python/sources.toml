@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# What the image's Python packages are resolved from. go run
+# ./cmd/divbast-pins writes pyproject.toml from this file and the
+# Containerfile's DHI Python, and has uv lock it into uv.lock; just lint
+# fails until both are this file's. The demo needs no package, so each
+# list is empty.
+#
+# requirements: upstream's own requirements files, each an https URL at
+# the full commit the Containerfile builds, written with its ARG as
+# ${NAME}, as
+#
+#   requirements = ["https://raw.githubusercontent.com/<owner>/<app>/${APP_COMMIT}/requirements.txt"]
+#
+# Their requirements, normalised, become the project's dependencies, and
+# so do those of the files their -r lines name. Renovate's post-upgrade
+# task for the upstream runs the command, so the project moves with each
+# release.
+requirements = []
+
+# extra: requirements the app adds to upstream's, each with its reason, as
+#
+#   extra = [{ requirement = "psycopg2>=2.9.5", reason = "PostgreSQL support the image enables" }]
+extra = []
+
+# build: the build backends the source releases need, which never ship:
+# the dependency group build, installed into the build venv alone, as
+#
+#   build = ["setuptools", "wheel"]
+build = []
