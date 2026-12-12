@@ -18,7 +18,7 @@
 [index]
 url = "https://dhi.io/deb/debian/main"
 suite = "trixie"
-date = "20261210205556"
+date = "20261212025430"
 
 # The tools every build stage uses: the C and Rust compilers, and git and
 # gpg for an upstream's fetch, which sit idle for the demo, and curl for
