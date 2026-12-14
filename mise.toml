@@ -14,8 +14,8 @@
 # The Python layer's divbast-pins runs uv lock, and its -check uv lock
 # --check offline, which needs a Python the layer's requires-python
 # admits: this one, the release of the Containerfile's DHI Python, so no
-# check downloads one. Renovate moves this Python in the DHI Python pull
-# request. This uv shares the group "uv" with the Containerfile's uv
+# check downloads one. Renovate moves this Python in the DHI images and
+# packages pull request. This uv shares the group "uv" with the Containerfile's uv
 # image, whose bump may come first: Docker tags carry no release date, so
 # the 3-day hold delays only this one
 "aqua:astral-sh/uv" = "0.13.13"

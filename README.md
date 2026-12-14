@@ -248,8 +248,9 @@ The pull requests Renovate opens here are:
 - The toolchain in `mise.toml` and PHPStan in `layers/php/composer.lock`
   move by pull requests of their own.
 - The Python and Node layers' pins move by the app preset's rules for
-  their paths. A new DHI Python arrives as one pull request for both of
-  the Python layer's images and `mise.toml`'s Python, which runs the
+  their paths. A new DHI Python arrives in the org preset's "DHI images
+  and packages" pull request, for both of the Python layer's images and
+  `mise.toml`'s Python, which runs the
   layer's `go run ./layers/python/cmd/divbast-pins -C layers/python`, so
   `pyproject.toml`, `uv.lock` and `ty.toml`'s `python-version` move to
   that Python in the same pull request. Renovate's `pep621` manager moves
@@ -261,9 +262,10 @@ The pull requests Renovate opens here are:
   may come alone: Docker tags carry no release date, so the 3-day hold
   delays only the mise.toml uv, which joins that pull request once it is
   3 days old. The Python layer's
-  `apt.toml` moves by the org preset's managers: its roots together, as
-  "DHI build packages", its `-dev` image with the Containerfile's, and
-  DHI's index date at most once a day. Each such pull request runs
+  `apt.toml` moves by the org preset's managers, in that same pull
+  request: its roots, its `-dev` image with the Containerfile's, and
+  DHI's index date at most once a day, since the roots and the images
+  can each need the other's new build. That pull request runs
   `go run ./cmd/divbast-ci-checkout`, then
   `go -C .ci run ./cmd/divbast-apt-lock -C ../layers/python`, so
   `apt.lock.json` moves with it, by `renovate.json`'s one rule: the

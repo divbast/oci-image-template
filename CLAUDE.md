@@ -321,7 +321,8 @@ held 3 days by `exclude-newer`. A new DHI Python runs
 `go run ./layers/python/cmd/divbast-pins -C layers/python`, which
 divbast/ci's Renovate allows, so `pyproject.toml`'s `requires-python`,
 `uv.lock` and `ty.toml`'s `python-version` move with it, and `mise.toml`'s
-Python, which uv needs, moves in the same "DHI Python" pull request. uv in
+Python, which uv needs, moves in the same "DHI images and packages" pull
+request. uv in
 `mise.toml` and the Containerfile's uv image share the group "uv", but
 the image's bump may come alone: Docker tags carry no release date, so
 the 3-day hold delays only the mise.toml uv, which joins that pull
