@@ -13,6 +13,17 @@
         "executionMode": "branch",
         "installTools": { "golang": {} }
       }
+    },
+    {
+      "description": "The Python layer's build group is generated too: divbast-pins reads each source release uv.lock takes, and writes into pyproject.toml the build backend ranges their [build-system] asks for. So every pep621 update of the layer's pyproject.toml and its lock file maintenance, either of which can move a source release to one asking for other backends, runs go run ./layers/python/cmd/divbast-pins -C layers/python, which ci's Renovate allows, and the bounds and the lock follow in the same pull request. It runs uv lock, so python and uv are installed for it, python first: Containerbase installs uv as a tool of a Python it needs already. The app preset's rule for the same file sets its range strategy; this one adds the task. README.md's step 0 deletes it with layers/: at an app's root, its own pep621 rule carries the task, with go run ./cmd/divbast-pins.",
+      "matchManagers": ["pep621"],
+      "matchFileNames": ["layers/python/pyproject.toml"],
+      "postUpgradeTasks": {
+        "commands": ["go run ./layers/python/cmd/divbast-pins -C layers/python"],
+        "fileFilters": ["layers/python/pyproject.toml", "layers/python/uv.lock"],
+        "executionMode": "branch",
+        "installTools": { "golang": {}, "python": {}, "uv": {} }
+      }
     }
   ]
 }

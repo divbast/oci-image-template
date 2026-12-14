@@ -55,7 +55,9 @@ built in their Python `-dev` image. The venv's packages are a uv project:
 `go run ./cmd/divbast-pins` writes `pyproject.toml` from upstream's own
 requirements files and the app's extra ones, which
 `python/sources.toml` names, and uv resolves it into `uv.lock`, taking
-no release younger than 3 days. The build fetches every file `uv.lock`
+no release younger than 3 days. Its build backends are what each source
+release `uv.lock` takes asks for in its `[build-system]`, read from the
+release itself, so they move with the lock. The build fetches every file `uv.lock`
 names by its sha256; then, with no network, the pure packages install
 from their wheels and the ones with C or Rust code build from source,
 and a test imports every module the venv installs. The demo needs
@@ -227,7 +229,8 @@ morning, after every merge to `main`, whenever CI finishes on one of its
 branches and when the Dependency Dashboard issue is edited, from
 `.github/workflows/renovate.yml`, as the divbast org's `divbast-renovate`
 GitHub App. Its settings are divbast/renovate-config's shared presets, and
-`renovate.json` adds one rule to them, for the Python layer's apt lock.
+`renovate.json` adds two rules to them, for the Python layer's apt lock
+and its build group.
 The pull requests Renovate opens here are:
 
 - A new Go release, as a `golang` image, arrives as a pull request that
@@ -444,6 +447,11 @@ renamed for you. Then, in this order:
         for `pyproject.toml`, with `rangeStrategy` `in-range-only`, since
         divbast-pins generates its ranges, and the rule that runs
         `go run ./cmd/divbast-pins`, which divbast/ci's Renovate allows,
+        on each `pep621` update of `pyproject.toml` and its lock file
+        maintenance, with `fileFilters` `pyproject.toml` and `uv.lock`,
+        so the build group follows the source releases the lock moves to;
+        this layer's rule in `renovate.json` is that one, with its paths
+        in `layers/python`. The same command runs
         on a pull request that moves `dhi.io/python`, so
         `pyproject.toml`'s `requires-python`, `uv.lock` and `ty.toml`'s
         `python-version` move to the new Python. Its `fileFilters` take
@@ -654,7 +662,8 @@ renamed for you. Then, in this order:
    upstream's requirements, each with its reason, what it leaves out of
    them (`leave_out`) and what it drops because a package requires it and
    never imports it (`drop`), each with its reason, and the build backends
-   its source releases need, and runs `go run ./cmd/divbast-pins`. With
+   no source release's `[build-system]` names, or a bound it adds, each
+   with its reason, and runs `go run ./cmd/divbast-pins`. With
    no Python of its own left, it also drops ruff and ty, `python-lint`'s
    first line, `ruff.toml` and `ty.toml`. A Node app deletes the demo,
    `app/`, which its fetch stage replaced at step 4; names its entry
