@@ -76,9 +76,12 @@ RUN echo "${PNPM_SHA512}  /tmp/pnpm.tgz" | sha512sum -c --quiet - \
 # ships the library, as Seerr's runtimelibs stage does. The stage has
 # this shape, with the [index] table above it that ci's README describes,
 # and the toolchain FROM below as its image. DHI deletes superseded
-# builds, so the versions below go stale: take the current roots and
-# index date from Seerr's apt.toml instead of copying these, then
-# generate the lock:
+# builds, so the versions below go stale, and while this block is a
+# comment Renovate cannot see them, since its deb rule needs an
+# uncommented packages line: refresh every pin and the index date by
+# running the lock, which fails on a build DHI has deleted, before the
+# layer is enabled, taking the current roots and index date from Seerr's
+# apt.toml instead of copying these. Then generate the lock:
 #
 #   [[stage]]
 #   name = "toolchain"
