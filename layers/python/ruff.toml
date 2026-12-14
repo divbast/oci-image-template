@@ -24,6 +24,9 @@ ignore = [
 # The demo is a script the image runs by its path, not a package anything
 # imports, so it has no __init__.py
 "app/server.py" = ["INP001"]
+# The deps stage's pip check is a script it runs by its path, not a
+# package anything imports, so it has no __init__.py
+"python/*.py" = ["INP001"]
 # The import test's script, which the test passes to the image's Python
 # with -c, is no package either
 "test/acceptance/imports/imports.py" = ["INP001"]

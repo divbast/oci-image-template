@@ -43,8 +43,8 @@ func server(t *testing.T, files map[string]string, failing map[string]int) (up *
 	return &Upstream{Client: srv.Client(), Delays: []time.Duration{time.Millisecond, time.Millisecond}, Log: log, UV: UV{Path: "uv"}}, srv.URL, log
 }
 
-// repo writes a repository holding containerfile and sources, and returns
-// it, opened.
+// repo writes a repository holding containerfile and sources, and
+// returns it, opened.
 func repo(t *testing.T, sources string) *os.Root {
 	t.Helper()
 	dir := t.TempDir()
@@ -65,28 +65,32 @@ func repo(t *testing.T, sources string) *os.Root {
 }
 
 // TestGenerate is an upstream whose requirements.txt names a second file
-// by -r, with an app's extra and build backends: pyproject.toml lists
-// upstream's requirements, then the second file's, then the extra, each
-// once, with the build group apart. The first fetch fails once and is
-// retried, and the retry is logged.
+// by -r, with an extra, a package left out and build backends:
+// pyproject.toml lists upstream's requirements, then the second file's,
+// less the one left out, then the extra, each once, with the build group
+// apart.
+// The first fetch fails once and is retried, and the retry is logged.
 func TestGenerate(t *testing.T) {
 	t.Parallel()
 	dir := "/owner/app/" + commit + "/"
 	up, base, log := server(t, map[string]string{
 		dir + "requirements.txt": "# upstream\nsix==1.17.0\nCherryPy>=18 ; sys_platform == 'linux'\n-r optional.txt\n",
-		dir + "optional.txt":     "six==1.17.0\nAPScheduler\n",
+		dir + "optional.txt":     "six==1.17.0\nAPScheduler\nPyDrive2>=1.15 ; python_version >= '3.8'\n",
 	}, map[string]int{dir + "requirements.txt": 1})
 	root := repo(t, `requirements = ["`+base+`/owner/app/${APP_COMMIT}/requirements.txt"]
 extra = [{ requirement = "psycopg2 >= 2.9.5", reason = "PostgreSQL support the image enables" }]
+leave_out = [{ name = "pydrive2", reason = "Google Drive support is not in the image" }]
+drop = [{ name = "Nose", reason = "a package requires it and never imports it" }]
 build = ["setuptools", "Wheel"]
 `)
-	pyproject, ty, err := Generate(t.Context(), up, root)
+	g, err := Generate(t.Context(), up, root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ty != nil {
-		t.Errorf("ty.toml = %q, want none where the repository has none", ty)
+	if g.Ty != nil {
+		t.Errorf("ty.toml = %q, want none where the repository has none", g.Ty)
 	}
+	pyproject := g.Pyproject
 	want := `dependencies = [
     "six==1.17.0",
     "cherrypy>=18 ; sys_platform == 'linux'",
@@ -99,6 +103,9 @@ build = ["setuptools", "Wheel"]
 	}
 	if !strings.Contains(string(pyproject), `requires-python = "==3.15.*"`) || !strings.Contains(string(pyproject), `exclude-newer = "3 days"`) {
 		t.Errorf("pyproject.toml =\n%s\nwant the Containerfile's Python and the 3-day hold", pyproject)
+	}
+	if !strings.Contains(string(pyproject), "override-dependencies = [\n    \"nose ; sys_platform == 'never'\",\n]\n") {
+		t.Errorf("pyproject.toml =\n%s\nwant nose, which sources.toml drops, overridden by a marker no platform meets", pyproject)
 	}
 	if got := log.String(); strings.Count(got, "retrying") != 1 || !strings.Contains(got, "attempt 1 of 3") || !strings.Contains(got, "503") {
 		t.Errorf("log = %q; want the one retry, naming the attempt and the answer", got)
@@ -123,9 +130,11 @@ func TestGenerateRefused(t *testing.T) {
 			up, base, log := server(t, map[string]string{path: "six\n"}, map[string]int{path: 5})
 			root := repo(t, `requirements = ["`+strings.Replace(tt.url, "BASE", base, 1)+`"]
 extra = []
+leave_out = []
+drop = []
 build = []
 `)
-			if _, _, err := Generate(t.Context(), up, root); err == nil || !strings.Contains(err.Error(), tt.want) {
+			if _, err := Generate(t.Context(), up, root); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("Generate() = %v; want an error naming %q", err, tt.want)
 			}
 			if tt.name == "always-busy" && strings.Count(log.String(), "retrying") != 2 {
@@ -139,13 +148,11 @@ build = []
 // uv's own message, which names the conflict. uv finds it offline.
 func TestLockUnsatisfiable(t *testing.T) {
 	t.Parallel()
-	pyproject, err := Pyproject(Project{Python: "3.15", Dependencies: []string{"six==1.16.0", "six==1.17.0"}})
+	pyproject, err := Pyproject(&Project{Python: "3.15", Dependencies: []string{"six==1.16.0", "six==1.17.0"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// offline, with a cache of its own: no release of six is available
-	// at all, and uv still names the conflict
-	up := &Upstream{UV: UV{Path: "uv", Env: []string{"UV_OFFLINE=1", "UV_CACHE_DIR=" + t.TempDir()}}}
+	up := &Upstream{UV: UV{Path: "uv", Env: []string{"UV_OFFLINE=1"}}}
 	_, err = Lock(t.Context(), up, pyproject, nil)
 	if err == nil || !strings.Contains(err.Error(), "No solution found") || !strings.Contains(err.Error(), "six==1.16.0 and six==1.17.0") {
 		t.Errorf("Lock() = %v; want uv's message naming the conflict", err)

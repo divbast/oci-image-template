@@ -11,30 +11,40 @@
 // It reads, in DIR, the repository's root by default:
 //   - the Containerfile's dhi.io/python images, which must be one Python;
 //   - python/sources.toml: requirements, the URLs of upstream's own
-//     requirements files, each https at a full commit, written with the
-//     Containerfile's ARGs as ${NAME}; extra, the requirements the app adds,
-//     each with its reason; and build, the build backends the source
-//     releases need.
+//     requirements.txt, https at a full commit, written with the
+//     Containerfile's ARGs as ${NAME}; extra, the requirements the image
+//     adds, each with its reason; leave_out, the packages of upstream's
+//     the image does not install, each with its reason; drop, packages
+//     another requires that nothing imports, each with its reason; and
+//     build, the build backends the source releases need.
 //
-// It fetches each requirements file, and each its -r lines name, with
-// three attempts, and writes:
-//   - pyproject.toml: upstream's requirements, normalised, then extra's,
-//     as the project's dependencies; build as the dependency group build;
-//     requires-python the Containerfile's Python; and [tool.uv]
-//     exclude-newer = "3 days", so no resolve takes a release younger;
+// It fetches each requirements file, and each its -r lines name, each
+// with three attempts, and writes:
+//   - pyproject.toml: upstream's requirements, normalised, less
+//     leave_out's, then extra's, as the project's dependencies; build as
+//     the dependency group build; requires-python the Containerfile's
+//     Python; [tool.uv] exclude-newer = "3 days", so no resolve takes a
+//     release younger; and override-dependencies, each of drop's packages
+//     under the marker sys_platform == 'never', so uv never resolves it.
+//     A drop the dependencies name themselves is an error;
 //   - uv.lock, which uv lock resolves from it, keeping every version the
 //     uv.lock already there allows. A set uv cannot resolve fails with
-//     uv's own message, and nothing is written;
+//     uv's own message, and nothing is written. Each drop must still be
+//     needed: uv resolves the set without the overrides too, and a drop
+//     that resolve does not hold is an error;
 //   - ty.toml, when DIR has one: its python-version, set to that Python.
 //
 // uv comes from PATH, as mise.toml pins it, and needs that Python, which
 // mise.toml pins too; uv lock downloads one where none is found.
 //
+// It writes every file or none: a fetch or uv that fails leaves each as
+// it was.
+//
 // Renovate runs it in each pull request that moves the app or the DHI
 // Python. With -check it writes nothing: it prints a unified diff of
-// pyproject.toml and ty.toml where they differ from what the sources give,
-// and then has uv check, offline, that uv.lock is what pyproject.toml
-// resolves to; it exits 1 if either is stale.
+// pyproject.toml and ty.toml where they differ from what the sources
+// give, and then has uv check, offline, that uv.lock is what
+// pyproject.toml resolves to; it exits 1 if any is stale.
 //
 // Exit codes:
 //
@@ -92,14 +102,14 @@ func run(ctx context.Context, args []string, up *pins.Upstream, stdout, stderr i
 		return 1
 	}
 	defer func() { _ = root.Close() }() // every write is checked where it is made
-	pyproject, ty, err := pins.Generate(ctx, up, root)
+	g, err := pins.Generate(ctx, up, root)
 	if err != nil {
 		complain(stderr, "%v", err)
 		return 1
 	}
-	files := map[string][]byte{pins.PyprojectPath: pyproject}
-	if ty != nil {
-		files[pins.TyPath] = ty
+	files := map[string][]byte{pins.PyprojectPath: g.Pyproject}
+	if g.Ty != nil {
+		files[pins.TyPath] = g.Ty
 	}
 	old := map[string][]byte{}
 	for _, p := range []string{pins.PyprojectPath, pins.TyPath, pins.LockPath} {
@@ -113,8 +123,12 @@ func run(ctx context.Context, args []string, up *pins.Upstream, stdout, stderr i
 	if *check {
 		return checkFiles(ctx, up, *dir, files, old, stdout, stderr)
 	}
-	lock, err := pins.Lock(ctx, up, pyproject, old[pins.LockPath])
+	lock, err := pins.Lock(ctx, up, g.Pyproject, old[pins.LockPath])
 	if err != nil {
+		complain(stderr, "%v", err)
+		return 1
+	}
+	if err = pins.CheckDrops(ctx, up, g, lock); err != nil {
 		complain(stderr, "%v", err)
 		return 1
 	}

@@ -24,6 +24,24 @@ requirements = []
 #   extra = [{ requirement = "psycopg2>=2.9.5", reason = "PostgreSQL support the image enables" }]
 extra = []
 
+# leave_out: packages upstream's requirements name that the image does not
+# install, each with its reason, as
+#
+#   leave_out = [{ name = "notify2", reason = "desktop notifications need a desktop session, which a container lacks" }]
+#
+# One upstream no longer names fails the command, so a stale one is caught.
+leave_out = []
+
+# drop: packages another package requires but never imports, each with its
+# reason, as
+#
+#   drop = [{ name = "nose", reason = "goodreads requires it and never imports it" }]
+#
+# pyproject.toml overrides each with a marker no platform meets, so uv never
+# resolves it and the image does not install it. One no package requires any
+# more fails the command, so a stale one is caught.
+drop = []
+
 # build: the build backends the source releases need, which never ship:
 # the dependency group build, installed into the build venv alone, as
 #
