@@ -248,8 +248,9 @@ The pull requests Renovate opens here are:
 - The toolchain in `mise.toml` and PHPStan in `layers/php/composer.lock`
   move by pull requests of their own.
 - The Python and Node layers' pins move by the app preset's rules for
-  their paths. A new DHI Python arrives as one pull request for both of
-  the Python layer's images and `mise.toml`'s Python, which runs the
+  their paths. A new DHI Python arrives in the org preset's "DHI images
+  and packages" pull request, for both of the Python layer's images and
+  `mise.toml`'s Python, which runs the
   layer's `go run ./layers/python/cmd/divbast-pins -C layers/python`, so
   `pyproject.toml`, `uv.lock` and `ty.toml`'s `python-version` move to
   that Python in the same pull request. Renovate's `pep621` manager moves
@@ -261,9 +262,10 @@ The pull requests Renovate opens here are:
   may come alone: Docker tags carry no release date, so the 3-day hold
   delays only the mise.toml uv, which joins that pull request once it is
   3 days old. The Python layer's
-  `apt.toml` moves by the org preset's managers: its roots together, as
-  "DHI build packages", its `-dev` image with the Containerfile's, and
-  DHI's index date at most once a day. Each such pull request runs
+  `apt.toml` moves by the org preset's managers, in that same pull
+  request: its roots, its `-dev` image with the Containerfile's, and
+  DHI's index date at most once a day, since the roots and the images
+  can each need the other's new build. That pull request runs
   `go run ./cmd/divbast-ci-checkout`, then
   `go -C .ci run ./cmd/divbast-apt-lock -C ../layers/python`, so
   `apt.lock.json` moves with it, by `renovate.json`'s one rule: the
@@ -445,7 +447,13 @@ renamed for you. Then, in this order:
         on a pull request that moves `dhi.io/python`, so
         `pyproject.toml`'s `requires-python`, `uv.lock` and `ty.toml`'s
         `python-version` move to the new Python. Its `fileFilters` take
-        `pyproject.toml`, `uv.lock` and `ty.toml`. The org preset moves
+        `pyproject.toml`, `uv.lock` and `ty.toml`. Each rule that runs it
+        sets `installTools` to `{ "golang": {}, "python": {}, "uv": {} }`:
+        Renovate's containerbase installs uv as a pip tool, which needs
+        Python installed first, so a rule that names uv alone fails with
+        a missing parent tool. A rule for the DHI Python image matches
+        `matchFileNames: ["Containerfile"]` alone, so it never replaces
+        the org preset's rule for `apt.toml`. The org preset moves
         `apt.toml` and regenerates `apt.lock.json` at the root with no rule
         of the app's.
         A root DHI has since deleted fails the lock until Renovate's first
@@ -643,7 +651,9 @@ renamed for you. Then, in this order:
    is named. A Python app deletes the demo, `app/`, which its fetch stage
    replaced at step 4, names its entry point in the `ENTRYPOINT` and
    `serverArgv`, lists in `python/sources.toml` what it installs beyond
-   upstream's requirements, each with its reason, and the build backends
+   upstream's requirements, each with its reason, what it leaves out of
+   them (`leave_out`) and what it drops because a package requires it and
+   never imports it (`drop`), each with its reason, and the build backends
    its source releases need, and runs `go run ./cmd/divbast-pins`. With
    no Python of its own left, it also drops ruff and ty, `python-lint`'s
    first line, `ruff.toml` and `ty.toml`. A Node app deletes the demo,

@@ -24,7 +24,8 @@ const tryTimeout = 2 * time.Minute
 
 // Upstream is where Generate reads from, and how.
 type Upstream struct {
-	// Client fetches the requirements files sources.toml names.
+	// Client fetches the requirements files sources.toml names, and the
+	// downloads whose checksums FillHashes fills in.
 	Client *http.Client
 	// Delays are the waits between the three attempts: DefaultDelays when
 	// nil. Each retry is logged to Log.
@@ -40,28 +41,38 @@ func DefaultUpstream(log io.Writer) *Upstream {
 	return &Upstream{Client: &http.Client{}, Log: log, UV: UV{Path: "uv"}}
 }
 
-// get fetches u: three attempts at most, the second and third after
-// up.Delays, each retry logged, for an attempt that failed to connect or
-// that the server answered with a 5xx or a 429. Any other answer but 200
-// fails at once, naming it.
+// get fetches u, with up's attempts.
 func (up *Upstream) get(ctx context.Context, u string) ([]byte, error) {
+	var body []byte
+	err := up.attempt(ctx, func() (retry bool, err error) {
+		body, retry, err = getOnce(ctx, up.Client, u)
+		return retry, err
+	})
+	return body, err
+}
+
+// attempt runs once: three attempts at most, the second and third after
+// up.Delays, each retry logged, while once fails and says to retry, for an
+// attempt that failed to connect or that the server answered with a 5xx
+// or a 429. Any other failure is returned at once.
+func (up *Upstream) attempt(ctx context.Context, once func() (retry bool, err error)) error {
 	delays := up.Delays
 	if delays == nil {
 		delays = DefaultDelays
 	}
-	for attempt := 0; ; attempt++ {
-		body, retry, err := getOnce(ctx, up.Client, u)
-		if err == nil || !retry || attempt == len(delays) {
-			return body, err
+	for n := 0; ; n++ {
+		retry, err := once()
+		if err == nil || !retry || n == len(delays) {
+			return err
 		}
 		if up.Log != nil {
 			// A log that cannot be written leaves nowhere better to say so
-			_, _ = fmt.Fprintf(up.Log, "divbast-pins: attempt %d of %d failed, retrying in %s: %v\n", attempt+1, len(delays)+1, delays[attempt], err)
+			_, _ = fmt.Fprintf(up.Log, "divbast-pins: attempt %d of %d failed, retrying in %s: %v\n", n+1, len(delays)+1, delays[n], err)
 		}
 		select {
 		case <-ctx.Done():
-			return nil, errors.Join(err, ctx.Err())
-		case <-time.After(delays[attempt]):
+			return errors.Join(err, ctx.Err())
+		case <-time.After(delays[n]):
 		}
 	}
 }
