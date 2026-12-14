@@ -445,7 +445,13 @@ renamed for you. Then, in this order:
         on a pull request that moves `dhi.io/python`, so
         `pyproject.toml`'s `requires-python`, `uv.lock` and `ty.toml`'s
         `python-version` move to the new Python. Its `fileFilters` take
-        `pyproject.toml`, `uv.lock` and `ty.toml`. The org preset moves
+        `pyproject.toml`, `uv.lock` and `ty.toml`. Each rule that runs it
+        sets `installTools` to `{ "golang": {}, "python": {}, "uv": {} }`:
+        Renovate's containerbase installs uv as a pip tool, which needs
+        Python installed first, so a rule that names uv alone fails with
+        a missing parent tool. A rule for the DHI Python image matches
+        `matchFileNames: ["Containerfile"]` alone, so it never replaces
+        the org preset's rule for `apt.toml`. The org preset moves
         `apt.toml` and regenerates `apt.lock.json` at the root with no rule
         of the app's.
         A root DHI has since deleted fails the lock until Renovate's first
@@ -643,7 +649,9 @@ renamed for you. Then, in this order:
    is named. A Python app deletes the demo, `app/`, which its fetch stage
    replaced at step 4, names its entry point in the `ENTRYPOINT` and
    `serverArgv`, lists in `python/sources.toml` what it installs beyond
-   upstream's requirements, each with its reason, and the build backends
+   upstream's requirements, each with its reason, what it leaves out of
+   them (`leave_out`) and what it drops because a package requires it and
+   never imports it (`drop`), each with its reason, and the build backends
    its source releases need, and runs `go run ./cmd/divbast-pins`. With
    no Python of its own left, it also drops ruff and ty, `python-lint`'s
    first line, `ruff.toml` and `ty.toml`. A Node app deletes the demo,
