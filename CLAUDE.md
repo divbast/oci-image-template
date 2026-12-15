@@ -246,8 +246,10 @@ bullet says otherwise:
 - **Every stage is a Docker Hardened Image, by digest**, its signature by
   Docker verified before anything is built: the SDK, the probe's Go, and
   the runtime, `dhi.io/aspnetcore`, which has no shell or package manager.
-  Renovate moves the SDK and runtime in one pull request, since an app
-  needs the runtime patch its SDK knows
+  Renovate moves a .NET major of both in one pull request; patches and
+  rebuilds move on their own, since the build passes
+  `-p:TargetLatestRuntimePatch=false` to restore and publish, so the app
+  asks for x.0.0 and runs on the runtime image's patch
 - **The app is framework-dependent**, so a rebuild of the runtime image
   patches the .NET it runs on. It is published offline, after a restore,
   to `/app/bin`, with no target framework in any path; `/app/bin` is

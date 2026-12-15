@@ -239,9 +239,11 @@ The pull requests Renovate opens here are:
 - A new `:baikal` binary arrives as a pull request that moves the PHP
   layer's digest, and a new `cc-debian13` image as one that moves the PHP
   layer's runtime digest.
-- A new .NET SDK or ASP.NET Core image arrives as one pull request that
-  moves both of the .NET layer's pins, since an app needs the runtime
-  patch its SDK knows, and a new Go image for its probe as one of its own.
+- A new .NET SDK or ASP.NET Core image arrives as a pull request of its
+  own, since the layer builds with `TargetLatestRuntimePatch` off: the app
+  asks for x.0.0 and runs on the runtime image's newest patch, so the two
+  patches need not match. A new .NET major moves both of the layer's pins
+  in one pull request. A new Go image for its probe is one of its own.
   dhi.io answers nothing without a login, so `renovate.yml` passes Renovate
   the DHI login divbast/infra keeps here. The demo has no `global.json`,
   and its target framework follows its SDK, so a .NET major moves nothing
