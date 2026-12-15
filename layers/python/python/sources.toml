@@ -42,8 +42,20 @@ leave_out = []
 # more fails the command, so a stale one is caught.
 drop = []
 
-# build: the build backends the source releases need, which never ship:
-# the dependency group build, installed into the build venv alone, as
+# build: what the build group needs beyond what the source releases ask
+# for. The command reads each source release uv.lock takes, a package
+# with no pure wheel, and writes what its pyproject.toml's [build-system]
+# requires into the dependency group build, installed into the build venv
+# alone, which never ships; each backend's asks are met together in one
+# range, and asks no release meets together fail it, naming both. So list
+# here only a backend no source release names, as one a backend runs as a
+# program, or a bound one adds, as a lower bound Renovate's pep621 manager
+# needs to read one that is named with no version, each with its reason
+# in a comment, as
 #
-#   build = ["setuptools", "wheel"]
+#   build = [
+#       # scikit-build-core runs cmake as a program, and names it in no
+#       # [build-system]
+#       "cmake>=3.16",
+#   ]
 build = []

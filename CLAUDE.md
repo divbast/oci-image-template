@@ -307,9 +307,9 @@ divbast/ci's `divbast-apt-lock` resolves for amd64 and arm64 into
 four `ruff.toml` lifts, each with its reason, and ty, under `ty.toml`,
 over the demo and the import test's script; then
 `go run ./layers/python/cmd/divbast-pins -C layers/python -check`, which
-reads the upstream requirements files `python/sources.toml` names, and
-has uv check `uv.lock` offline. Then hadolint and `docker build --check`
-over the Containerfile. In CI, the lint job first verifies the layer's
+reads the upstream requirements files `python/sources.toml` names and
+the source releases `uv.lock` takes, and has uv check `uv.lock` offline.
+Then hadolint and `docker build --check` over the Containerfile. In CI, the lint job first verifies the layer's
 images, through `build.yml`'s `verify-containerfiles`. The Go gates reach
 the layer's probe, project tool and import test, whose tests run uv and
 python3 from `mise.toml`. Its Python packages move here by the app
@@ -317,8 +317,11 @@ preset's rules for `layers/python`: Renovate's `pep621` manager reads
 `pyproject.toml` with `rangeStrategy` `in-range-only`, so it moves
 `uv.lock` within the ranges and never rewrites a generated one, and its
 lock file maintenance runs `uv lock --upgrade` on Mondays and Tuesdays,
-held 3 days by `exclude-newer`. A new DHI Python runs
-`go run ./layers/python/cmd/divbast-pins -C layers/python`, which
+held 3 days by `exclude-newer`; `renovate.json`'s second rule has each
+of those pull requests run
+`go run ./layers/python/cmd/divbast-pins -C layers/python`, so the build
+group follows the source releases the lock moves to. A new DHI Python
+runs `go run ./layers/python/cmd/divbast-pins -C layers/python`, which
 divbast/ci's Renovate allows, so `pyproject.toml`'s `requires-python`,
 `uv.lock` and `ty.toml`'s `python-version` move with it, and `mise.toml`'s
 Python, which uv needs, moves in the same "DHI images and packages" pull
@@ -345,15 +348,22 @@ byte-for-byte copy of ci's, which `go-lint` checks.
   upstream's own requirements files, each an https URL at a full commit
   written with the Containerfile's ARGs as `${NAME}`; `extra`, the
   requirements the app adds, each with its reason; and `build`, the build
-  backends. `divbast-pins` fetches each file, and those its `-r` lines
-  name, with three attempts, each retry logged; writes `pyproject.toml`:
-  upstream's requirements, normalised, then `extra`'s, as the
-  dependencies, `build` as a dependency group, `requires-python` the
-  Containerfile's Python, and `[tool.uv]` `exclude-newer = "3 days"` and
+  backends no source release names, or a bound one adds. `divbast-pins`
+  fetches each file, and those its `-r` lines name, with three attempts,
+  each retry logged; writes `pyproject.toml`: upstream's requirements,
+  normalised, then `extra`'s, as the dependencies; as the dependency
+  group `build`, what each source release `uv.lock` takes (a package
+  with no pure wheel) asks for in its `[build-system]` requires, read
+  from the release, checked by its sha256 and never run, with markers
+  judged for the image's Linux CPython, each backend's asks met together
+  with `build`'s in one range, and asks no release meets together an
+  error naming both; locks again until that group stays;
+  `requires-python` the Containerfile's Python, and `[tool.uv]` `exclude-newer = "3 days"` and
   `environments` CPython on Linux alone; then has uv resolve it into
   `uv.lock`, in a copy, so a set uv cannot solve fails with uv's message
   and writes nothing. It sets `ty.toml`'s `python-version` too. `-check`
-  holds `pyproject.toml` and `ty.toml` to the sources, then runs
+  holds `pyproject.toml` and `ty.toml` to the sources and to the source
+  releases the committed `uv.lock` takes, then runs
   `uv lock --check --offline`. An option in a requirements file other
   than `-r`, a direct reference, or a key `sources.toml` does not know is
   an error. The demo needs no package, so each list is empty
@@ -517,9 +527,11 @@ Once in place, these hold of it, and of Seerr:
   `ghcr.io/divbast/frankenphp:baikal`, with its pins and the in-build
   checks on them
 - **divbast/renovate-config** holds the presets `renovate.json` extends.
-  `renovate.json` adds one rule of its own, which runs the Python
-  layer's apt lock command; an app deletes it at step 0, and adds its
-  upstream's manager and rule there
+  `renovate.json` adds two rules of its own, which run the Python
+  layer's apt lock command and, on its pep621 updates and lock file
+  maintenance, its divbast-pins; an app deletes both at step 0, carries
+  the second on its own pep621 rule, and adds its upstream's manager and
+  rule there
 - **divbast/infra** holds the org's settings, this repository's rulesets
   and its template flag, the `divbast-renovate` App, the `renovate`
   environment and `OCI_IMAGE_TEMPLATE_AUTOMERGE`
