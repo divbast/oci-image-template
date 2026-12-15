@@ -59,7 +59,7 @@ func half(ctx context.Context, url string, check func(status int, body []byte) e
 	if err != nil {
 		return err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -70,3 +70,12 @@ func half(ctx context.Context, url string, check func(status int, body []byte) e
 	}
 	return check(resp.StatusCode, body)
 }
+
+// client sends the probe's requests. It has a transport of its own, which
+// keeps no connection open between requests. Go puts the connection of an
+// answer with no body back in its pool of idle connections before it
+// hands that answer over; whoever closes that pool's idle connections
+// then fails a request that was answered. http.DefaultTransport's pool is
+// the whole process's, and httptest.Server.Close closes it. The probe
+// sends two requests, once, to loopback: it has no use for a pool.
+var client = &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
