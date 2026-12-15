@@ -3,7 +3,7 @@
 
 module github.com/divbast/oci-image-template
 
-go 1.27.4
+go 1.27.5
 
 require (
 	// The Python layer's divbast-pins reads python/sources.toml, which people
