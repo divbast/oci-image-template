@@ -176,12 +176,13 @@ pass.
 Three workflows, each a short caller of divbast/ci's reusable workflow of
 the same purpose, at one pinned release of it:
 
-- `build.yml` calls `app-check.yml` on every push, pull request, daily slot
-  and button run: lint, the image built for amd64 and arm64 once every
-  image the Containerfile builds from is verified, the acceptance suite against each under
-  Docker and rootless Podman, and the scan. Its `required` job is the one
-  check `main`'s ruleset requires. From the daily slot and the button, on
-  `main`, it then calls `app-publish.yml`.
+- `build.yml` calls `app-check.yml` on every pull request, merge queue
+  run, daily slot and button run: lint, the image built for amd64 and arm64
+  once every image the Containerfile builds from is verified, the
+  acceptance suite against each under Docker and rootless Podman, and the
+  scan. Its `required` job is the one check `main`'s ruleset requires. From
+  the daily slot and the button, on `main`, it then calls
+  `app-publish.yml`.
 - `renovate.yml` runs Renovate, as below.
 - `stall.yml` fails, and GitHub emails you, when a Renovate pull request
   has been open more than 14 days or red or pending for more than a day, or
@@ -284,23 +285,24 @@ The pull requests Renovate opens here are:
   Containerfile's pnpm pin moves with it. divbast/ci's Renovate allows
   each of these commands.
 
-Renovate merges its own pull requests once every check on one has passed,
-while the repository variable `OCI_IMAGE_TEMPLATE_AUTOMERGE` is `enabled`.
-Five kinds first wait for someone to approve them on the Dependency
-Dashboard: a new major version of divbast/ci, a raise of `go.mod`'s `go`
-line, a .NET major, a Node major and a pnpm major. A Node major waits
-for the demo's `engines.node`; a pnpm major waits for someone to read
-its settings that refuse another pnpm, which
-`build/containerfile_test.go` fails until they are added. Any other
-value of the variable, or none, stops merging from the next run, and
-Renovate goes on opening and rebasing pull requests for a person to
-merge:
+Renovate adds its pull requests to the merge queue once every check on one
+has passed, while the repository variable `OCI_IMAGE_TEMPLATE_AUTOMERGE` is
+`enabled`. Five kinds first wait for someone to approve them on the
+Dependency Dashboard: a new major version of divbast/ci, a raise of
+`go.mod`'s `go` line, a .NET major, a Node major and a pnpm major. A Node
+major waits for the demo's `engines.node`; a pnpm major waits for someone
+to read its settings that refuse another pnpm, which
+`build/containerfile_test.go` fails until they are added. Any other value
+of the variable, or none, stops queueing from the next run, and Renovate
+goes on opening and rebasing pull requests for a person to merge:
 
     gh variable set OCI_IMAGE_TEMPLATE_AUTOMERGE --body disabled
 
-After a merge it rebases every open update the merge left behind, so each
-is tested again against the new `main` before it merges. It merges with a
-squash, which GitHub signs, because `main` accepts only signed commits.
+Each green update joins the merge queue of `main`, which tests it on top of
+`main` and merges it with a squash, which GitHub signs, because `main`
+accepts only signed commits. Renovate rebases an open update only when it
+conflicts with `main`. A pull request that fails in the queue is marked red
+until its next commit.
 
 The App, the `renovate` environment holding its key,
 `OCI_IMAGE_TEMPLATE_AUTOMERGE` and this repository's rulesets are all
