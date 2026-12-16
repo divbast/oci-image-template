@@ -138,12 +138,11 @@ breaking change.
   `enabled`; any other value stops queueing from the next run. Renovate
   rebases an open update only when it conflicts with main, and a PR that
   fails in the queue is marked red until its next commit. A new major of
-  divbast/ci, a raise of
-  `go.mod`'s `go` line, a .NET major, a Node major and a pnpm major wait
-  for approval on the Dependency Dashboard first. **A merge never
-  publishes.** `build.yml`'s daily run is the publishing slot, through
-  divbast/ci's `app-publish.yml`, and a manual run of `build` publishes at
-  once.
+  divbast/ci, a raise of `go.mod`'s `go` line, a .NET major, a Node major
+  and a pnpm major wait for approval on the Dependency Dashboard first. **A
+  merge never publishes.** `build.yml`'s daily run is the publishing slot,
+  through divbast/ci's `app-publish.yml`, and a manual run of `build`
+  publishes at once.
   `.github/workflows/stall.yml`, through divbast/ci's `stall.yml`, fails
   each day that updates have stopped flowing: a Renovate PR stuck, or
   Renovate silent
