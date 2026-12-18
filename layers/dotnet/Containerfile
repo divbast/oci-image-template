@@ -19,10 +19,10 @@ ARG TEMPLATE_VERSION=0.2.0
 # Dashboard; patches and rebuilds move on their own. CI verifies its
 # signature by Docker before anything is built, as it does every stage's
 # image below.
-ARG RUNTIME_IMAGE=dhi.io/aspnetcore:10.0.16-debian13@sha256:05c6deeab33c61874fc2797ad447ebb75a1e77729ef194ebb81d57bf0d7cd26c
+ARG RUNTIME_IMAGE=dhi.io/aspnetcore:10.0.16-debian13@sha256:e6e78047cc75887e73e2bf5f46be890244da32f93fff9c5f6bb2afe459f49fd0
 
 # The backend, framework-dependent for this stage's own architecture.
-FROM dhi.io/dotnet:10.0.405-sdk-debian13@sha256:44b2611673b48cd604e07cdc80a47f438fde82dc973c71a8c297c1e75dae84d5 AS backend
+FROM dhi.io/dotnet:10.0.405-sdk-debian13@sha256:4a734644e31c0578132757a39745e93f9df036e2715db8e26dfa0382e6786e71 AS backend
 # RUNTIME_IMAGE with no default of its own takes the one above, which the
 # runtime stage is built FROM, for the check after publish
 ARG TEMPLATE_VERSION RUNTIME_IMAGE TARGETARCH
@@ -80,7 +80,7 @@ RUN --network=none dotnet publish Template/Template.csproj -c Release -r "$(</tm
 RUN /tmp/runtime-major.sh /out/bin "${RUNTIME_IMAGE}"
 
 # The image's health probe, static and on the standard library alone.
-FROM dhi.io/golang:1.27.5-debian13-dev@sha256:2a319072eb913c1dbec68971b4f353f0ce6ed3b8dd7f0d2d68abb520d43adc19 AS probe
+FROM dhi.io/golang:1.27.5-debian13-dev@sha256:ce2101c7fba0ea14acfb058fb71429d0116d1b9ea847c5cec7dacc356584685f AS probe
 ARG TEMPLATE_VERSION
 WORKDIR /src
 # go.mod's replace names ./.ci, which the build context leaves out: the
