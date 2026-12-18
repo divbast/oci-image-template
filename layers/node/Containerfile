@@ -27,7 +27,7 @@ ARG PNPM_SHA512=d3f54fd81d194586d220d5aeb3989e627aa3cd0ad8a26162bae2a4a6e0a4178d
 # pull request, and build/containerfile_test.go fails if they differ. CI
 # verifies its signature by Docker before anything is built, as it does
 # every stage's image below.
-ARG RUNTIME_IMAGE=dhi.io/node:22.24.0-debian13@sha256:f7e9f7a71867ae07d40249ac303aa6950945ba61efb4d8a89c4c99d047dfb440
+ARG RUNTIME_IMAGE=dhi.io/node:26.15.1-debian13@sha256:87cb15582899ad05dd4b3bccfffbbe6e95df242a97b4df87ffd41c19048633b5
 
 FROM ${RUNTIME_IMAGE} AS runtime
 
@@ -39,7 +39,7 @@ FROM ${RUNTIME_IMAGE} AS runtime
 # give. The image has no gzip, so Node's own zlib unpacks it for tar. An
 # app's own scripts may run pnpm by name, so /usr/local/bin/pnpm links to
 # it, which its first line runs with node.
-FROM dhi.io/node:22.24.0-debian13-dev@sha256:6d80aca54af7bffbe7662ad91a8bf307dd791cc54ef507fad56d27675e57c3ae AS toolchain
+FROM dhi.io/node:26.15.1-debian13-dev@sha256:ccd41e196d97e7240b33b7c1cb99ffa239da64172c71170637927d558893725f AS toolchain
 ARG PNPM_VERSION
 ARG PNPM_SHA512
 ADD https://registry.npmjs.org/pnpm/-/pnpm-${PNPM_VERSION}.tgz /tmp/pnpm.tgz
