@@ -430,7 +430,7 @@ does not read until an app writes it into its own `apt.toml`.
   query, and an empty 404 to everything else, on 8080 on every address,
   Node's default. On SIGTERM it finishes what it is answering, and
   exits 0. Its `package.json` names pnpm in `packageManager`, admits
-  Node 22 in `engines.node`, and has no dependency; its
+  Node 26 in `engines.node`, and has no dependency; its
   `pnpm-workspace.yaml` lets no package build, with an empty
   `allowBuilds`, since pnpm 11 and later ignore `package.json`'s `pnpm`
   field; `pnpm-lock.yaml` is what pnpm writes for that, with the

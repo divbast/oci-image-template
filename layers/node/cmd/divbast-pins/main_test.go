@@ -107,9 +107,9 @@ func runIn(t *testing.T, src sources, dir string, args ...string) (code int, std
 	return code, out.String(), errs.String(), string(b)
 }
 
-// TestWritesPnpmPin checks stale pnpm lines are is replaced by the version the
-// app's package.json names and the registry's sha512 of it, and nothing
-// else in the Containerfile changes.
+// TestWritesPnpmPin checks stale pnpm lines are replaced by the version
+// the app's package.json names and the registry's sha512s of it, and
+// nothing else in the Containerfile changes.
 func TestWritesPnpmPin(t *testing.T) {
 	t.Parallel()
 	src := registry(t, integrity, "")

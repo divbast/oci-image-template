@@ -65,9 +65,9 @@ var errYAML = errors.New("pnpm-workspace.yaml")
 
 // parseWorkspace reads pnpm-workspace.yaml in the flat shape pnpm's
 // settings take: top-level keys, each a scalar, or a list or map of
-// scalars indented under it, or {}, an empty map. Anything else, flow collections, anchors,
-// block scalars, tabs, deeper nesting, a repeated key, fails, so text it
-// cannot read is never taken for text it read.
+// scalars indented under it, or {}, an empty map. Anything else, flow
+// collections, anchors, block scalars, tabs, deeper nesting, a repeated
+// key, fails, so text it cannot read is never taken for text it read.
 func parseWorkspace(text string) (keys []string, nodes map[string]*yamlNode, err error) {
 	nodes = map[string]*yamlNode{}
 	var cur *yamlNode

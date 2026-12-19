@@ -53,7 +53,7 @@ ADD https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-${PNPM_VERSIO
 ADD https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/exe.linux-arm64-${PNPM_VERSION}.tgz /tmp/pnpm-arm64.tgz
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 RUN printf '%s  %s\n' "${PNPM_SHA512_AMD64}" /tmp/pnpm-amd64.tgz "${PNPM_SHA512_ARM64}" /tmp/pnpm-arm64.tgz \
-        | sha512sum -c --quiet - \
+        | sha512sum -c --strict --quiet - \
     && install -d /opt/pnpm \
     && node -e "process.stdout.write(require('node:zlib').gunzipSync(require('node:fs').readFileSync(process.argv[1])))" "/tmp/pnpm-${TARGETARCH}.tgz" \
         | tar -x -f - -C /opt/pnpm --strip-components=1 --no-same-owner package/pnpm \
