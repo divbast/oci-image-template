@@ -311,11 +311,12 @@ over the demo and the import test's script. ci's `app-lint` runs
 `.ci/bin/divbast-pins -C layers/python -check` over the layer, which
 reads the upstream requirements files `python/sources.toml` names and
 the source releases `uv.lock` takes, and has uv check `uv.lock` offline.
-Then hadolint and `docker build --check` over the Containerfile. In CI, the lint job first verifies the layer's
-images, through `build.yml`'s `verify-containerfiles`. The Go gates reach
-the layer's probe, its import test and `python/pip_check.py`'s test,
-whose tests run python3 from `mise.toml`. Its Python packages move here by the app
-preset's rules for `layers/python`: Renovate's `pep621` manager reads
+Then hadolint and `docker build --check` over the Containerfile. In CI,
+the lint job first verifies the layer's images, through `build.yml`'s
+`verify-containerfiles`. The Go gates reach the layer's probe, its import
+test and `python/pip_check.py`'s test, whose tests run python3 from
+`mise.toml`. Its Python packages move here by the app preset's rules for
+`layers/python`: Renovate's `pep621` manager reads
 `pyproject.toml` with `rangeStrategy` `in-range-only`, so it moves
 `uv.lock` within the ranges and never rewrites a generated one, and its
 lock file maintenance runs `uv lock --upgrade` on Mondays and Tuesdays,
