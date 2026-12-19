@@ -52,7 +52,7 @@ the lint runs any of them.
 The Python layer runs a Python app on Docker Hardened Images' Python
 runtime, which holds Python and no shell or package manager, from a venv
 built in their Python `-dev` image. The venv's packages are a uv project:
-`go run ./cmd/divbast-pins` writes `pyproject.toml` from upstream's own
+divbast/ci's `divbast-pins` writes `pyproject.toml` from upstream's own
 requirements files and the app's extra ones, which
 `python/sources.toml` names, and uv resolves it into `uv.lock`, taking
 no release younger than 3 days. Its build backends are what each source
@@ -256,8 +256,8 @@ The pull requests Renovate opens here are:
 - The Python and Node layers' pins move by the app preset's rules for
   their paths. A new DHI Python arrives in the org preset's "DHI images
   and packages" pull request, for both of the Python layer's images and
-  `mise.toml`'s Python, which runs the
-  layer's `go run ./layers/python/cmd/divbast-pins -C layers/python`, so
+  `mise.toml`'s Python, which runs `go run ./cmd/divbast-ci-checkout` and
+  `go -C .ci run ./cmd/divbast-pins -C ../layers/python`, so
   `pyproject.toml`, `uv.lock` and `ty.toml`'s `python-version` move to
   that Python in the same pull request. Renovate's `pep621` manager moves
   `uv.lock` within `pyproject.toml`'s ranges, and never the ranges, which
@@ -404,7 +404,8 @@ renamed for you. Then, in this order:
      tested Python app to follow. The layer's `Containerfile` is a whole
      one, written for the layout this leaves. From the repository's root:
      1. `git rm -r cmd/template internal layers/php layers/dotnet layers/node Containerfile`.
-        `cmd/divbast-ci-checkout` stays, for Renovate's apt lock command.
+        `cmd/divbast-ci-checkout` stays, for Renovate's apt lock and
+        divbast-pins commands.
      2. `git mv layers/python/cmd/* cmd/`, then
         `git mv layers/python/Containerfile layers/python/apt.toml layers/python/apt.lock.json layers/python/apt.lock.json.license layers/python/pyproject.toml layers/python/pyproject.toml.license layers/python/uv.lock layers/python/uv.lock.license layers/python/internal layers/python/app layers/python/python layers/python/ruff.toml layers/python/ty.toml .`
         and `git mv layers/python/test/acceptance/imports test/acceptance/`.
@@ -416,16 +417,17 @@ renamed for you. Then, in this order:
         `app-lint` checks it.
      3. `rm -rf layers`: nothing tracked is left in it, but PHPStan's
         `vendor/` may be.
-     4. In `cmd/divbast-template/main.go`, `internal/probe/probe_test.go`,
-        `cmd/divbast-pins/main.go` and `cmd/divbast-pins/main_test.go`,
-        drop `/layers/python` from the import paths, which leaves
+     4. In `cmd/divbast-template/main.go` and
+        `internal/probe/probe_test.go`, drop `/layers/python` from the
+        import paths, which leaves
         `github.com/divbast/oci-image-template/internal/…` for step 1 to
         rename with the module.
      5. In the justfile, delete `composer install` from `setup` and
         PHPStan from its comment, every `lint` line but the first, and the
         `dotnet-lint` and `node-lint` recipes. In `python-lint`, drop
-        `cd layers/python && ` and `-C layers/python`, so it lints the
-        root, and run it from `lint`, after the first line. The first
+        `cd layers/python && `, and change `-C layers/python` to `-C .`,
+        so it lints the root, and run it from `lint`, after the first
+        line. The first
         line's `app-lint` lints the root Containerfile, now the Python
         one, and its apt lock, so `lint`'s comment says
         the Docker daemon must be logged in to dhi.io for its images, and
@@ -446,24 +448,29 @@ renamed for you. Then, in this order:
      8. In `test/acceptance/serves_test.go`, delete `"/healthz"` from
         `refused`, and check with `harness.StatusIs` that GET `/healthz`
         answers 200. The comments follow here too.
-     9. In `renovate.json`, add the app preset's rules for
-        `layers/python` with the paths at the root: the `pep621` manager
-        for `pyproject.toml`, with `rangeStrategy` `in-range-only`, since
-        divbast-pins generates its ranges, and the rule that runs
-        `go run ./cmd/divbast-pins`, which divbast/ci's Renovate allows,
-        on each `pep621` update of `pyproject.toml` and its lock file
-        maintenance, with `fileFilters` `pyproject.toml` and `uv.lock`,
-        so the build group follows the source releases the lock moves to;
-        this layer's rule in `renovate.json` is that one, with its paths
-        in `layers/python`. The same command runs
-        on a pull request that moves `dhi.io/python`, so
-        `pyproject.toml`'s `requires-python`, `uv.lock` and `ty.toml`'s
-        `python-version` move to the new Python. Its `fileFilters` take
-        `pyproject.toml`, `uv.lock` and `ty.toml`. Each rule that runs it
-        sets `installTools` to `{ "golang": {}, "python": {}, "uv": {} }`:
+     9. In `renovate.json`, add the app preset's rule for
+        `layers/python/pyproject.toml` with the path at the root: the
+        `pep621` manager for `pyproject.toml`, with `rangeStrategy`
+        `in-range-only`, since divbast-pins generates its ranges. Then
+        replace its four rules for the layer with the three that run
+        divbast/ci's divbast-pins, their paths at the root and `-C ..` in
+        place of `-C ../layers/python`, so each runs
+        `go run ./cmd/divbast-ci-checkout`, then
+        `go -C .ci run ./cmd/divbast-pins -C ..`, both of which divbast/ci's
+        Renovate allows: the one for each `pep621` update of
+        `pyproject.toml` and its lock file maintenance, with
+        `fileFilters` `pyproject.toml` and `uv.lock`, so the build group
+        follows the source releases the lock moves to; the one for a pull
+        request that moves `dhi.io/python`, so `pyproject.toml`'s
+        `requires-python`, `uv.lock` and `ty.toml`'s `python-version`
+        move to the new Python, with `fileFilters` `pyproject.toml`,
+        `uv.lock`, `ty.toml` and `ruff.toml`; and the one for the pull
+        request that moves divbast/ci's pins, with the same
+        `fileFilters`, so the files follow a new divbast-pins. Each sets
+        `installTools` to `{ "golang": {}, "python": {}, "uv": {} }`:
         Renovate's containerbase installs uv as a pip tool, which needs
         Python installed first, so a rule that names uv alone fails with
-        a missing parent tool. A rule for the DHI Python image matches
+        a missing parent tool. The rule for the DHI Python image matches
         `matchFileNames: ["Containerfile"]` alone, so it never replaces
         the org preset's rule for `apt.toml`. The org preset moves
         `apt.toml` and regenerates `apt.lock.json` at the root with no rule
@@ -620,8 +627,9 @@ renamed for you. Then, in this order:
    does. One built from an upstream that ships a `requirements.txt` names
    it in `python/sources.toml`'s `requirements`, at the commit `ARG`, and
    Renovate's post-upgrade task for the upstream runs
-   `go run ./cmd/divbast-pins`, so `pyproject.toml` and `uv.lock` move
-   with each release. A
+   `go run ./cmd/divbast-ci-checkout`, then
+   `go -C .ci run ./cmd/divbast-pins -C ..`, so `pyproject.toml` and
+   `uv.lock` move with each release. A
    Node app's replaces the fetch stage's `COPY app/…`, as Seerr's does.
    In `cmd/divbast-pins/main.go`, its `-package` flag's default becomes
    the upstream's `package.json` URL, its commit written as the ARG's
@@ -667,7 +675,8 @@ renamed for you. Then, in this order:
    them (`leave_out`) and what it drops because a package requires it and
    never imports it (`drop`), each with its reason, and the build backends
    no source release's `[build-system]` names, or a bound it adds, each
-   with its reason, and runs `go run ./cmd/divbast-pins`. With
+   with its reason, and runs `go run ./cmd/divbast-ci-checkout`, then
+   `go -C .ci run ./cmd/divbast-pins -C ..`. With
    no Python of its own left, it also drops ruff and ty, `python-lint`'s
    first line, `ruff.toml` and `ty.toml`. A Node app deletes the demo,
    `app/`, which its fetch stage replaced at step 4; names its entry
