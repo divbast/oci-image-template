@@ -430,13 +430,20 @@ does not read until an app writes it into its own `apt.toml`.
   query, and an empty 404 to everything else, on 8080 on every address,
   Node's default. On SIGTERM it finishes what it is answering, and
   exits 0. Its `package.json` names pnpm in `packageManager`, admits
-  Node 22 in `engines.node`, has no dependency, and lets no package
-  build; `pnpm-lock.yaml` is what pnpm writes for that
+  Node 22 in `engines.node`, and has no dependency; its
+  `pnpm-workspace.yaml` lets no package build, with an empty
+  `allowBuilds`, since pnpm 11 and later ignore `package.json`'s `pnpm`
+  field; `pnpm-lock.yaml` is what pnpm writes for that, with the
+  `packageManagerDependencies` pnpm 12 records of itself
 - **`divbast-pins` pins pnpm and bounds Node**, lifted from Seerr's: it
   reads `app/package.json`, or with `-package` another path or an https
   URL that names the Containerfile's ARGs as `${NAME}`, asks the npm
-  registry for the `packageManager` release, and writes `PNPM_VERSION`
-  and its sha512 into the Containerfile; and from `engines.node` it
+  registry for the `packageManager` release of pnpm's native binary,
+  `@pnpm/exe.linux-x64` and `@pnpm/exe.linux-arm64`, and writes
+  `PNPM_VERSION`, `PNPM_SHA512_AMD64` and `PNPM_SHA512_ARM64`, three
+  adjacent ARGs, into the Containerfile; a corepack `+sha512.` in
+  `packageManager` must be the registry's for the `pnpm` package, which
+  only wraps the binary; and from `engines.node` it
   writes `renovate-bounds.json`, a Renovate preset holding DHI's Node
   images to the even (LTS) majors the range admits, which an app that
   moves the layer extends, and the template's own `renovate.json` does
@@ -467,12 +474,20 @@ Once in place, these hold of it, and of Seerr:
   `process.versions` in a chroot of the image's tree both hold, and Go
   for PID 1
 - **pnpm is the release `package.json` names, checked by its sha512**,
-  never corepack's, and never another: the toolchain sets pnpm 10's and
-  pnpm 11's settings that refuse one, which
-  `build/containerfile_test.go` checks for the pinned major. `pnpm fetch`
-  takes each tarball by the lockfile's hash, then `pnpm install
-  --offline` links it with no network, both with `--ignore-scripts
-  --ignore-pnpmfile`, and `pnpm prune --prod` leaves a production tree
+  never corepack's, and never another: pnpm 12 is a native binary, which
+  needs no Node; the toolchain downloads both architectures' tarballs,
+  since an ADD cannot map Docker's `amd64` to npm's `x64`, checks both
+  with `sha512sum -c`, and unpacks only `package/pnpm` of the target's
+  to `/opt/pnpm/pnpm`. It sets `pnpm_config_pm_on_fail=error`, which
+  refuses another pnpm, and not pnpm 10's settings, which pnpm 12 still
+  reads and which would let it run on as itself;
+  `build/containerfile_test.go` checks the pinned major's settings.
+  `pnpm fetch` takes each tarball by the lockfile's hash, then `pnpm
+  install --offline` links it with no network, both with
+  `--ignore-scripts --ignore-pnpmfile`, and `pnpm prune --prod` leaves a
+  production tree. All three share `--cache-dir /pnpm/cache` beside the
+  store: pnpm 11 and later check release age from the cached metadata,
+  and `install --offline` fails without it
 - **The tree is checked before the image takes it**: every link in
   `/app` resolves inside it (`check-links`), and its only native code is
   what the build compiled (`check-native`), which for the demo is none;

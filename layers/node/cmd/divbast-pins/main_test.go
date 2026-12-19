@@ -15,31 +15,53 @@ import (
 
 const (
 	commit = "18a90b4ed962cc56abc9087e305da5c18a3c7275"
-	// pnpm 10.24.0's dist.integrity on the npm registry, and its hex.
-	integrity = "sha512-Af+K5xtEGZA7ZcYPstydNM+LtuBtA73hEu8496NNaQTEJLpmvqXNzxKJAjC/OflYBHMUDtnJRv7zKLblI4o0Wg=="
-	sum       = "01ff8ae71b4419903b65c60fb2dc9d34cf8bb6e06d03bde112ef38f7a34d6904c424ba66bea5cdcf12890230bf39f9580473140ed9c946fef328b6e5238a345a"
-	// packageJSON names pnpm 10.24.0 and admits Node 22, as the demo's does.
-	packageJSON = `{"name": "template", "private": true, "engines": {"node": "^22.0.0"}, "packageManager": "pnpm@10.24.0"}`
+	// pnpm 12.29.0's dist.integrity on the npm registry, and its hex, for
+	// @pnpm/exe.linux-x64, @pnpm/exe.linux-arm64 and the pnpm package
+	// that wraps them.
+	integrity        = "sha512-mDruKCmsGUqjfdPn8UuE8f/AyzOnM4jOOcV+biMlUwTZ2JnmZJ2z0Jn0aszNxaMiBR7np8qKvUq+hp+zHYbTQQ=="
+	sum              = "983aee2829ac194aa37dd3e7f14b84f1ffc0cb33a73388ce39c57e6e23255304d9d899e6649db3d099f46acccdc5a322051ee7a7ca8abd4abe869fb31d86d341"
+	armIntegrity     = "sha512-tejnXtwjwGTI/vmQU5oX5ixkL0EWtLh0Hdi2o+ULaMNxMHMX4nYmV6WXOI4btYxHpC1bz3vx9XhVl4urDg5I3g=="
+	armSum           = "b5e8e75edc23c064c8fef990539a17e62c642f4116b4b8741dd8b6a3e50b68c371307317e2762657a597388e1bb58c47a42d5bcf7bf1f57855978bab0e0e48de"
+	wrapperIntegrity = "sha512-3q6a4pKKUXx0tiL0aCmoYSZcAk2KJvCQDVUaiU8CaVG4w6i/oJzM2hUtNUra4p/eozZn9nrWsZwHlFClI5oocQ=="
+	wrapperSum       = "deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871"
+	// packageJSON names pnpm 12.29.0 and admits Node 22.
+	packageJSON = `{"name": "template", "private": true, "engines": {"node": "^22.0.0"}, "packageManager": "pnpm@12.29.0"}`
 )
 
 // containerfile is a Containerfile with the lines the command reads, its
-// pnpm pair set to version and hash.
-func containerfile(version, hash string) string {
+// pnpm lines set to version and the two hashes.
+func containerfile(version, amd64, arm64 string) string {
 	return "# a comment\nARG APP_VERSION=1.0.0\nARG APP_COMMIT=" + commit + "\n" +
-		"ARG PNPM_VERSION=" + version + "\nARG PNPM_SHA512=" + hash + "\nFROM scratch\n"
+		"ARG PNPM_VERSION=" + version + "\nARG PNPM_SHA512_AMD64=" + amd64 + "\nARG PNPM_SHA512_ARM64=" + arm64 + "\nFROM scratch\n"
 }
 
-// registry answers for pnpm 10.24.0 with integ as its dist.integrity,
-// serves upstream as an upstream's package.json at the commit, and 404s
-// anything else, over TLS. It returns the sources that read it, whose
-// origin is its own.
+// pinnedFile is the Containerfile pinned to pnpm 12.29.0.
+func pinnedFile() string {
+	return containerfile("12.29.0", sum, armSum)
+}
+
+// staleFile is the Containerfile pinned to an older pnpm.
+func staleFile() string {
+	return containerfile("12.28.0", "00", "00")
+}
+
+// registry answers for pnpm 12.29.0's @pnpm/exe.linux-x64 with integ as
+// its dist.integrity, and for its @pnpm/exe.linux-arm64 and pnpm with
+// their own, serves upstream as an upstream's package.json at the commit,
+// and 404s anything else, over TLS. It returns the sources that read it,
+// whose origin is its own.
 func registry(t *testing.T, integ, upstream string) sources {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /registry/pnpm/10.24.0", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"name":"pnpm","version":"10.24.0","dist":{"integrity":"` + integ +
-			`","tarball":"https://registry.npmjs.org/pnpm/-/pnpm-10.24.0.tgz"}}`))
-	})
+	for name, integ := range map[string]string{
+		"@pnpm/exe.linux-x64": integ, "@pnpm/exe.linux-arm64": armIntegrity, "pnpm": wrapperIntegrity,
+	} {
+		base := name[strings.LastIndex(name, "/")+1:]
+		mux.HandleFunc("GET /registry/"+name+"/12.29.0", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"name":"` + name + `","version":"12.29.0","dist":{"integrity":"` + integ +
+				`","tarball":"https://registry.npmjs.org/` + name + `/-/` + base + `-12.29.0.tgz"}}`))
+		})
+	}
 	mux.HandleFunc("GET /upstream/"+commit+"/package.json", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(upstream))
 	})
@@ -85,21 +107,21 @@ func runIn(t *testing.T, src sources, dir string, args ...string) (code int, std
 	return code, out.String(), errs.String(), string(b)
 }
 
-// TestWritesPnpmPin checks a stale pair is replaced by the version the
+// TestWritesPnpmPin checks stale pnpm lines are is replaced by the version the
 // app's package.json names and the registry's sha512 of it, and nothing
 // else in the Containerfile changes.
 func TestWritesPnpmPin(t *testing.T) {
 	t.Parallel()
 	src := registry(t, integrity, "")
-	dir := repo(t, containerfile("10.23.0", "00"), packageJSON)
+	dir := repo(t, staleFile(), packageJSON)
 	code, stdout, stderr, after := runIn(t, src, dir)
 	if code != 0 {
 		t.Fatalf("exit %d, want 0; stderr:\n%s", code, stderr)
 	}
-	if want := containerfile("10.24.0", sum); after != want {
+	if want := pinnedFile(); after != want {
 		t.Errorf("the Containerfile is\n%s\nwant\n%s", after, want)
 	}
-	if !strings.HasPrefix(stdout, "wrote Containerfile:\nARG PNPM_VERSION=10.24.0\n") {
+	if !strings.HasPrefix(stdout, "wrote Containerfile:\nARG PNPM_VERSION=12.29.0\n") {
 		t.Errorf("stdout:\n%s", stdout)
 	}
 	// Run again: nothing left to change, and -check agrees.
@@ -115,21 +137,22 @@ func TestWritesPnpmPin(t *testing.T) {
 func TestReadsUpstreamPackage(t *testing.T) {
 	t.Parallel()
 	src := registry(t, integrity, packageJSON)
-	dir := repo(t, containerfile("10.23.0", "00"), "")
+	dir := repo(t, staleFile(), "")
 	code, _, stderr, after := runIn(t, src, dir, "-package", origin(src)+"/upstream/${APP_COMMIT}/package.json")
-	if code != 0 || after != containerfile("10.24.0", sum) {
+	if code != 0 || after != pinnedFile() {
 		t.Errorf("exit %d, Containerfile:\n%s\nstderr:\n%s", code, after, stderr)
 	}
 }
 
-// TestCheckFailsOnMismatch checks -check exits 1 on a stale pair, names
-// both pairs, and writes nothing.
+// TestCheckFailsOnMismatch checks -check exits 1 on stale pnpm lines,
+// shows them and the current ones, and writes nothing.
 func TestCheckFailsOnMismatch(t *testing.T) {
 	t.Parallel()
 	src := registry(t, integrity, "")
 	for name, text := range map[string]string{
-		"version": containerfile("10.23.0", sum),
-		"hash":    containerfile("10.24.0", strings.Repeat("0", 128)),
+		"version":    containerfile("12.28.0", sum, armSum),
+		"amd64 hash": containerfile("12.29.0", strings.Repeat("0", 128), armSum),
+		"arm64 hash": containerfile("12.29.0", sum, strings.Repeat("0", 128)),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -141,8 +164,8 @@ func TestCheckFailsOnMismatch(t *testing.T) {
 			if after != text {
 				t.Errorf("-check wrote the Containerfile:\n%s", after)
 			}
-			if !strings.Contains(stdout, "+ARG PNPM_SHA512="+sum) || !strings.Contains(stdout, "+ARG PNPM_VERSION=10.24.0") {
-				t.Errorf("stdout does not show the pair it wants:\n%s", stdout)
+			if !strings.Contains(stdout, "+ARG PNPM_VERSION=12.29.0\n+ARG PNPM_SHA512_AMD64="+sum+"\n+ARG PNPM_SHA512_ARM64="+armSum+"\n") {
+				t.Errorf("stdout does not show the lines it wants:\n%s", stdout)
 			}
 		})
 	}
@@ -152,31 +175,31 @@ func TestCheckFailsOnMismatch(t *testing.T) {
 // with the Containerfile left as it was.
 func TestRefuses(t *testing.T) {
 	t.Parallel()
-	good := containerfile("10.23.0", "00")
+	good := staleFile()
 	for name, c := range map[string]struct {
 		pkg, integrity, containerfile, want string
 		args                                []string
 	}{
-		"pair apart": {
+		"lines apart": {
 			pkg: packageJSON, integrity: integrity,
-			containerfile: strings.Replace(good, "\nARG PNPM_SHA512", "\n# between\nARG PNPM_SHA512", 1), want: "0 pairs",
+			containerfile: strings.Replace(good, "\nARG PNPM_SHA512_ARM64", "\n# between\nARG PNPM_SHA512_ARM64", 1), want: "0 sets",
 		},
 		"no package.json":   {integrity: integrity, containerfile: good, want: "package.json"},
 		"not json":          {pkg: "packageManager: pnpm", integrity: integrity, containerfile: good, want: "app/package.json"},
 		"not pnpm":          {pkg: `{"packageManager":"yarn@4.0.0","engines":{"node":"^22.0.0"}}`, integrity: integrity, containerfile: good, want: "not of the form pnpm@X.Y.Z"},
 		"no packageManager": {pkg: `{"name":"x"}`, integrity: integrity, containerfile: good, want: `packageManager ""`},
 		"sha256 hash": {
-			pkg: `{"packageManager":"pnpm@10.24.0+sha256.` + strings.Repeat("a", 64) + `"}`, integrity: integrity,
+			pkg: `{"packageManager":"pnpm@12.29.0+sha256.` + strings.Repeat("a", 64) + `"}`, integrity: integrity,
 			containerfile: good, want: "not of the form pnpm@X.Y.Z",
 		},
-		"no release":     {pkg: `{"packageManager":"pnpm@10.99.0"}`, integrity: integrity, containerfile: good, want: "404"},
+		"no release":     {pkg: `{"packageManager":"pnpm@12.99.0"}`, integrity: integrity, containerfile: good, want: "404"},
 		"sha1 integrity": {pkg: packageJSON, integrity: "sha1-AAAAAAAAAAAAAAAAAAAAAAAAAAA=", containerfile: good, want: "not one sha512"},
 		"corepack hash differs": {
-			pkg:       `{"packageManager":"pnpm@10.24.0+sha512.` + strings.Repeat("a", 128) + `"}`,
-			integrity: integrity, containerfile: good, want: "hashes pnpm 10.24.0 as",
+			pkg:       `{"packageManager":"pnpm@12.29.0+sha512.` + sum + `"}`,
+			integrity: integrity, containerfile: good, want: "hashes pnpm 12.29.0 as",
 		},
-		"no engines.node":     {pkg: `{"packageManager":"pnpm@10.24.0"}`, integrity: integrity, containerfile: good, want: "no engines.node"},
-		"engines.node unread": {pkg: `{"packageManager":"pnpm@10.24.0","engines":{"node":"~22.19.0"}}`, integrity: integrity, containerfile: good, want: "cannot read"},
+		"no engines.node":     {pkg: `{"packageManager":"pnpm@12.29.0"}`, integrity: integrity, containerfile: good, want: "no engines.node"},
+		"engines.node unread": {pkg: `{"packageManager":"pnpm@12.29.0","engines":{"node":"~22.19.0"}}`, integrity: integrity, containerfile: good, want: "cannot read"},
 		"an ARG the Containerfile lacks": {
 			integrity: integrity, containerfile: good, want: "ARG OTHER_COMMIT",
 			args: []string{"-package", "https://example.invalid/${OTHER_COMMIT}/package.json"},
@@ -211,11 +234,12 @@ func TestRefuses(t *testing.T) {
 }
 
 // TestCorepackHashMatches checks a packageManager with the registry's own
-// sha512 appended, as corepack writes it, gives the same pin.
+// sha512 of the pnpm package appended, as corepack writes it, gives the
+// same pin.
 func TestCorepackHashMatches(t *testing.T) {
 	t.Parallel()
-	dir := repo(t, containerfile("10.23.0", "00"), `{"packageManager":"pnpm@10.24.0+sha512.`+sum+`","engines":{"node":"^22.0.0"}}`)
-	if code, _, stderr, after := runIn(t, registry(t, integrity, ""), dir); code != 0 || after != containerfile("10.24.0", sum) {
+	dir := repo(t, staleFile(), `{"packageManager":"pnpm@12.29.0+sha512.`+wrapperSum+`","engines":{"node":"^22.0.0"}}`)
+	if code, _, stderr, after := runIn(t, registry(t, integrity, ""), dir); code != 0 || after != pinnedFile() {
 		t.Errorf("exit %d, Containerfile:\n%s\nstderr:\n%s", code, after, stderr)
 	}
 }
@@ -252,7 +276,7 @@ func nodeRule(t *testing.T, dir string) map[string]any {
 
 // withEngines is packageJSON with engines.node set to engines.
 func withEngines(engines string) string {
-	return `{"name": "template", "private": true, "engines": {"node": "` + engines + `"}, "packageManager": "pnpm@10.24.0"}`
+	return `{"name": "template", "private": true, "engines": {"node": "` + engines + `"}, "packageManager": "pnpm@12.29.0"}`
 }
 
 // TestWritesNodeBounds checks the bounds file holds DHI's Node images to
@@ -267,7 +291,7 @@ func TestWritesNodeBounds(t *testing.T) {
 	} {
 		t.Run(engines, func(t *testing.T) {
 			t.Parallel()
-			dir := repo(t, containerfile("10.24.0", sum), withEngines(engines))
+			dir := repo(t, pinnedFile(), withEngines(engines))
 			if code, _, stderr, _ := runIn(t, src, dir); code != 0 {
 				t.Fatalf("exit %d, want 0; stderr:\n%s", code, stderr)
 			}
@@ -296,7 +320,7 @@ func TestCheckFailsOnStaleBounds(t *testing.T) {
 	t.Parallel()
 	src := registry(t, integrity, "")
 	pkg := withEngines("^22.0.0 || ^24.0.0")
-	written := repo(t, containerfile("10.24.0", sum), pkg)
+	written := repo(t, pinnedFile(), pkg)
 	if code, _, stderr, _ := runIn(t, src, written); code != 0 {
 		t.Fatalf("exit %d; stderr:\n%s", code, stderr)
 	}
@@ -311,7 +335,7 @@ func TestCheckFailsOnStaleBounds(t *testing.T) {
 	for name, text := range map[string]*string{"missing": nil, "another bound": &stale} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			dir := repo(t, containerfile("10.24.0", sum), pkg)
+			dir := repo(t, pinnedFile(), pkg)
 			path := filepath.Join(dir, boundsFile)
 			if text != nil {
 				if err := os.WriteFile(path, []byte(*text), 0o600); err != nil {
@@ -325,7 +349,7 @@ func TestCheckFailsOnStaleBounds(t *testing.T) {
 			if !strings.Contains(stdout, boundsFile+" is stale") || !strings.Contains(stdout, `/^(22|24)\\./`) {
 				t.Errorf("stdout does not show the bound it wants:\n%s", stdout)
 			}
-			if after != containerfile("10.24.0", sum) {
+			if after != pinnedFile() {
 				t.Errorf("the Containerfile changed:\n%s", after)
 			}
 			b, err := os.ReadFile(path) //nolint:gosec // G304: the test's own temporary directory

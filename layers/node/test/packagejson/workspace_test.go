@@ -65,7 +65,7 @@ var errYAML = errors.New("pnpm-workspace.yaml")
 
 // parseWorkspace reads pnpm-workspace.yaml in the flat shape pnpm's
 // settings take: top-level keys, each a scalar, or a list or map of
-// scalars indented under it. Anything else, flow collections, anchors,
+// scalars indented under it, or {}, an empty map. Anything else, flow collections, anchors,
 // block scalars, tabs, deeper nesting, a repeated key, fails, so text it
 // cannot read is never taken for text it read.
 func parseWorkspace(text string) (keys []string, nodes map[string]*yamlNode, err error) {
@@ -94,6 +94,10 @@ func parseWorkspace(text string) (keys []string, nodes map[string]*yamlNode, err
 			nodes[m[1]] = cur
 			keys = append(keys, m[1])
 			indent = ""
+			if m[2] == "{}" {
+				cur.isMap, cur = true, nil
+				continue
+			}
 			if m[2] != "" {
 				if cur.scalar, err = scalar(m[2]); err != nil {
 					return nil, nil, fmt.Errorf("%w: line %d: %w", errYAML, i+1, err)
@@ -234,7 +238,7 @@ func pnpmProblems(built []string, pkg *[]string, workspace *string) []string {
 		lists, problems = append(lists, wl...), append(problems, wp...)
 	}
 	if len(lists) == 0 {
-		problems = append(problems, "neither package.json's pnpm.onlyBuiltDependencies nor pnpm-workspace.yaml says which packages pnpm builds: say it in package.json, as an empty list if the app builds nothing")
+		problems = append(problems, "neither package.json's pnpm.onlyBuiltDependencies nor pnpm-workspace.yaml says which packages pnpm builds: say it in pnpm-workspace.yaml's allowBuilds, as {} if the app builds nothing")
 	}
 	for _, l := range lists {
 		for _, name := range l.names {
@@ -302,20 +306,20 @@ func TestPnpmSettingsPass(t *testing.T) {
 	}
 }
 
-// TestPnpmSettingsDemo checks the demo's settings, an empty build list in
-// package.json, pass when the build builds nothing, and that a package
-// added to the list, or a build the list does not name, fails.
+// TestPnpmSettingsDemo checks the demo's settings, an empty allowBuilds
+// in pnpm-workspace.yaml, pass when the build builds nothing, and that a
+// package added to it, or a build it does not name, fails.
 func TestPnpmSettingsDemo(t *testing.T) {
 	t.Parallel()
-	none := []string{}
-	if p := pnpmProblems(nil, &none, nil); p != nil {
+	none := "allowBuilds: {}\n"
+	if p := pnpmProblems(nil, nil, &none); p != nil {
 		t.Errorf("the demo's: problems:\n%s", strings.Join(p, "\n"))
 	}
-	one := []string{"esbuild"}
-	if got := strings.Join(pnpmProblems(nil, &one, nil), "\n"); !strings.Contains(got, "package.json's pnpm.onlyBuiltDependencies adds esbuild") {
+	one := "allowBuilds:\n  esbuild: true\n"
+	if got := strings.Join(pnpmProblems(nil, nil, &one), "\n"); !strings.Contains(got, "pnpm-workspace.yaml's allowBuilds adds esbuild") {
 		t.Errorf("a package added: problems %q", got)
 	}
-	if got := strings.Join(pnpmProblems([]string{"bcrypt"}, &none, nil), "\n"); !strings.Contains(got, "no longer names bcrypt") {
+	if got := strings.Join(pnpmProblems([]string{"bcrypt"}, nil, &none), "\n"); !strings.Contains(got, "no longer names bcrypt") {
 		t.Errorf("a build the list leaves out: problems %q", got)
 	}
 }
