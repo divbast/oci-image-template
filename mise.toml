@@ -11,8 +11,8 @@
 # The Python layer's demo: ruff formats and lints it, and ty type-checks it
 "aqua:astral-sh/ruff" = "0.17.7"
 "aqua:astral-sh/ty" = "1.4.0"
-# The Python layer's divbast-pins runs uv lock, and its -check uv lock
-# --check offline, which needs a Python the layer's requires-python
+# divbast/ci's divbast-pins runs uv lock on the Python layer, and its
+# -check uv lock --check offline, which needs a Python the layer's requires-python
 # admits: this one, the release of the Containerfile's DHI Python, so no
 # check downloads one. Renovate moves this Python in the DHI images and
 # packages pull request. This uv shares the group "uv" with the Containerfile's uv

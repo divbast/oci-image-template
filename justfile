@@ -98,11 +98,13 @@ dotnet-lint:
 # leaves them, under every ruff rule but the few its ruff.toml lifts, and
 # type-checked by ty, with no cache written to the checkout; then its uv
 # project, whose pyproject.toml must be what python/sources.toml gives, as
-# divbast-pins -check finds it against upstream's requirements files, and
-# whose uv.lock uv must find current, offline
+# divbast/ci's divbast-pins -check, which ci-tools builds, finds it against
+# upstream's requirements files, and whose uv.lock uv must find current,
+# offline
 python-lint:
     cd layers/python && ruff format --no-cache --check . && ruff check --no-cache . && ty check .
-    go run ./layers/python/cmd/divbast-pins -C layers/python -check
+    {{ just_executable() }} ci-tools
+    '{{ ci_dir }}/bin/divbast-pins' -C layers/python -check
 
 # The Node layer, whole: its Go packages' tests, the PID 1, the pin tool
 # and the build-stage checks' fixture tests among them, under the race

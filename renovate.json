@@ -15,12 +15,35 @@
       }
     },
     {
-      "description": "The Python layer's build group is generated too: divbast-pins reads each source release uv.lock takes, and writes into pyproject.toml the build backend ranges their [build-system] asks for. So every pep621 update of the layer's pyproject.toml and its lock file maintenance, either of which can move a source release to one asking for other backends, runs go run ./layers/python/cmd/divbast-pins -C layers/python, which ci's Renovate allows, and the bounds and the lock follow in the same pull request. It runs uv lock, so python and uv are installed for it, python first: Containerbase installs uv as a tool of a Python it needs already. The app preset's rule for the same file sets its range strategy; this one adds the task. README.md's step 0 deletes it with layers/: at an app's root, its own pep621 rule carries the task, with go run ./cmd/divbast-pins.",
+      "description": "The Python layer's build group is generated too: divbast/ci's divbast-pins reads each source release uv.lock takes, and writes into pyproject.toml the build backend ranges their [build-system] asks for. So every pep621 update of the layer's pyproject.toml and its lock file maintenance, either of which can move a source release to one asking for other backends, runs go run ./cmd/divbast-ci-checkout, which puts divbast/ci at its pinned commit into .ci, then go -C .ci run ./cmd/divbast-pins -C ../layers/python, both of which ci's Renovate allows, and the bounds and the lock follow in the same pull request. It runs uv lock, so python and uv are installed for it, python first: Containerbase installs uv as a tool of a Python it needs already. The app preset's rule for the same file sets its range strategy; this one adds the task. README.md's step 0 deletes it with layers/: at an app's root, its own pep621 rule carries the task, with -C .. in place of -C ../layers/python.",
       "matchManagers": ["pep621"],
       "matchFileNames": ["layers/python/pyproject.toml"],
       "postUpgradeTasks": {
-        "commands": ["go run ./layers/python/cmd/divbast-pins -C layers/python"],
+        "commands": ["go run ./cmd/divbast-ci-checkout", "go -C .ci run ./cmd/divbast-pins -C ../layers/python"],
         "fileFilters": ["layers/python/pyproject.toml", "layers/python/uv.lock"],
+        "executionMode": "branch",
+        "installTools": { "golang": {}, "python": {}, "uv": {} }
+      }
+    },
+    {
+      "description": "A new DHI Python in the Python layer moves its uv project with it: pyproject.toml's requires-python, uv.lock and ty.toml's python-version name the image's Python, so a new minor leaves them stale until go run ./cmd/divbast-ci-checkout and go -C .ci run ./cmd/divbast-pins -C ../layers/python run, both of which ci's Renovate allows. ruff.toml's target-version names the image's Python as well, so it is in the fileFilters too: any change the task makes to it is committed with the rest. It runs uv lock, so python and uv are installed for it, python first: Containerbase installs uv as a tool of a Python it needs already. Only the Containerfile's images match: the layer's apt.toml names the -dev image too, and a later rule's postUpgradeTasks replace an earlier rule's whole, so this rule leaves the apt.toml update to the first rule here, whose task the branch runs as well. It comes after the app preset's rules, so for the same update its task replaces any task a preset rule gives it. README.md's step 0 deletes it with layers/: at an app's root, its own rule carries the task, with -C ..",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["dhi.io/python"],
+      "matchFileNames": ["layers/python/Containerfile"],
+      "postUpgradeTasks": {
+        "commands": ["go run ./cmd/divbast-ci-checkout", "go -C .ci run ./cmd/divbast-pins -C ../layers/python"],
+        "fileFilters": ["layers/python/pyproject.toml", "layers/python/uv.lock", "layers/python/ty.toml", "layers/python/ruff.toml"],
+        "executionMode": "branch",
+        "installTools": { "golang": {}, "python": {}, "uv": {} }
+      }
+    },
+    {
+      "description": "divbast-pins comes from divbast/ci at the commit the workflows pin, so a new release of ci can change what it writes. The pull request that moves ci's pins runs it too, so the Python layer's generated files follow ci in the same pull request rather than failing python-lint's -check after it. Its fileFilters are those of the two rules above that run it.",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["divbast/ci"],
+      "postUpgradeTasks": {
+        "commands": ["go run ./cmd/divbast-ci-checkout", "go -C .ci run ./cmd/divbast-pins -C ../layers/python"],
+        "fileFilters": ["layers/python/pyproject.toml", "layers/python/uv.lock", "layers/python/ty.toml", "layers/python/ruff.toml"],
         "executionMode": "branch",
         "installTools": { "golang": {}, "python": {}, "uv": {} }
       }

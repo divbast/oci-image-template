@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-# What the image's Python packages are resolved from. go run
-# ./cmd/divbast-pins writes pyproject.toml from this file and the
+# What the image's Python packages are resolved from. divbast/ci's
+# divbast-pins writes pyproject.toml from this file and the
 # Containerfile's DHI Python, and has uv lock it into uv.lock; just lint
-# fails until both are this file's. The demo needs no package, so each
+# fails until both are this file's. After go run ./cmd/divbast-ci-checkout,
+# go -C .ci run ./cmd/divbast-pins -C ../layers/python runs it here, and
+# -C .. once an app moves this file to its root. The demo needs no package, so each
 # list is empty.
 #
 # requirements: upstream's own requirements files, each an https URL at
