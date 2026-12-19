@@ -18,11 +18,15 @@
 //	https://raw.githubusercontent.com/<owner>/<app>/${APP_COMMIT}/package.json
 //
 // Its packageManager names the pnpm release the app builds with,
-// pnpm@X.Y.Z, which the npm registry is asked for: its dist.integrity,
-// the sha512 of the tarball, in hex, and that release's version go into
-// the Containerfile's ARG PNPM_VERSION and ARG PNPM_SHA512, which must be
-// adjacent and in that order. A corepack hash in packageManager
-// (pnpm@X.Y.Z+sha512.<hex>) must be the registry's.
+// pnpm@X.Y.Z. pnpm 12 and later is a native binary, published for each
+// platform as its own npm package, @pnpm/exe.<os>-<arch>: the registry is
+// asked for that release of @pnpm/exe.linux-x64 and @pnpm/exe.linux-arm64,
+// and the version and each one's dist.integrity, the sha512 of its
+// tarball, in hex, go into the Containerfile's ARG PNPM_VERSION,
+// ARG PNPM_SHA512_AMD64 and ARG PNPM_SHA512_ARM64, which must be adjacent
+// and in that order. A corepack hash in packageManager
+// (pnpm@X.Y.Z+sha512.<hex>) hashes the pnpm package, which only wraps the
+// binary, and must be the registry's for it.
 //
 // Its engines.node gives renovate-bounds.json, in DIR, a Renovate preset
 // an app's renovate.json extends: it holds DHI's Node images to the even
@@ -82,7 +86,7 @@ var upstream = sources{
 }
 
 var (
-	pnpmARGs = regexp.MustCompile(`(?m)^ARG PNPM_VERSION=(.*)\nARG PNPM_SHA512=(.*)$`)
+	pnpmARGs = regexp.MustCompile(`(?m)^ARG PNPM_VERSION=(.*)\nARG PNPM_SHA512_AMD64=(.*)\nARG PNPM_SHA512_ARM64=(.*)$`)
 	// The forms test/packagejson reads, and no other: a release, and
 	// corepack's sha512 of it.
 	pnpmPM = regexp.MustCompile(`^pnpm@(\d+\.\d+\.\d+)(?:\+sha512\.([0-9a-f]{128}))?$`)
@@ -181,7 +185,7 @@ func run(ctx context.Context, args []string, src sources, stdout, stderr io.Writ
 }
 
 // checked is -check's answer: it prints what is stale, the Containerfile's
-// pnpm pair or the bounds file, and returns the exit code, 1 if either is.
+// pnpm lines or the bounds file, and returns the exit code, 1 if either is.
 func checked(stdout, stderr io.Writer, old, updated, oldBounds, bounds []byte) int {
 	code := 0
 	if !bytes.Equal(old, updated) {
@@ -258,11 +262,18 @@ func expand(containerfile []byte, s string) (string, error) {
 	return out, nil
 }
 
+// pnpmBinaries are the npm packages of pnpm's binary for each
+// architecture the image is built for, by its Docker name.
+var pnpmBinaries = []struct{ arch, pkg string }{
+	{"AMD64", "@pnpm/exe.linux-x64"},
+	{"ARM64", "@pnpm/exe.linux-arm64"},
+}
+
 // pin returns containerfile with its pnpm ARGs set to the release pkg
 // names.
 func pin(ctx context.Context, src sources, containerfile []byte, pkg appPackage) ([]byte, error) {
 	if n := len(pnpmARGs.FindAllIndex(containerfile, -1)); n != 1 {
-		return nil, fmt.Errorf("the Containerfile has %d pairs of lines matching %s, not 1", n, pnpmARGs)
+		return nil, fmt.Errorf("the Containerfile has %d sets of lines matching %s, not 1", n, pnpmARGs)
 	}
 	pm := pnpmPM.FindStringSubmatch(pkg.PackageManager)
 	if pm == nil {
@@ -270,6 +281,30 @@ func pin(ctx context.Context, src sources, containerfile []byte, pkg appPackage)
 	}
 	version, corepack := pm[1], pm[2]
 
+	var lines strings.Builder
+	lines.WriteString("ARG PNPM_VERSION=" + version)
+	for _, b := range pnpmBinaries {
+		sum, err := tarballSum(ctx, src, b.pkg, version)
+		if err != nil {
+			return nil, err
+		}
+		lines.WriteString("\nARG PNPM_SHA512_" + b.arch + "=" + sum)
+	}
+	if corepack != "" {
+		sum, err := tarballSum(ctx, src, "pnpm", version)
+		if err != nil {
+			return nil, err
+		}
+		if corepack != sum {
+			return nil, fmt.Errorf("packageManager in %s hashes pnpm %s as %s; the registry gives %s", pkg.from, version, corepack, sum)
+		}
+	}
+	return pnpmARGs.ReplaceAllLiteral(containerfile, []byte(lines.String())), nil
+}
+
+// tarballSum returns the sha512 the registry gives the tarball of the npm
+// package name at version, in hex.
+func tarballSum(ctx context.Context, src sources, name, version string) (string, error) {
 	var release struct {
 		Version string `json:"version"`
 		Dist    struct {
@@ -277,30 +312,26 @@ func pin(ctx context.Context, src sources, containerfile []byte, pkg appPackage)
 			Tarball   string `json:"tarball"`
 		} `json:"dist"`
 	}
-	body, err := getRetried(ctx, src.client, src.registry+"/pnpm/"+version)
+	body, err := getRetried(ctx, src.client, src.registry+"/"+name+"/"+version)
 	if err == nil {
 		err = json.Unmarshal(body, &release)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("pnpm %s on the registry: %w", version, err)
+		return "", fmt.Errorf("%s %s on the registry: %w", name, version, err)
 	}
 	if release.Version != version {
-		return nil, fmt.Errorf("the registry answered for pnpm %s with version %q", version, release.Version)
+		return "", fmt.Errorf("the registry answered for %s %s with version %q", name, version, release.Version)
 	}
 	// The Containerfile downloads the tarball from the registry's own path.
-	if want := "/pnpm/-/pnpm-" + version + ".tgz"; !strings.HasSuffix(release.Dist.Tarball, want) {
-		return nil, fmt.Errorf("pnpm %s's tarball is %q, not at %s", version, release.Dist.Tarball, want)
+	base := name[strings.LastIndex(name, "/")+1:]
+	if want := "/" + name + "/-/" + base + "-" + version + ".tgz"; !strings.HasSuffix(release.Dist.Tarball, want) {
+		return "", fmt.Errorf("%s %s's tarball is %q, not at %s", name, version, release.Dist.Tarball, want)
 	}
 	sum, err := sha512Hex(release.Dist.Integrity)
 	if err != nil {
-		return nil, fmt.Errorf("pnpm %s: %w", version, err)
+		return "", fmt.Errorf("%s %s: %w", name, version, err)
 	}
-	if corepack != "" && corepack != sum {
-		return nil, fmt.Errorf("packageManager in %s hashes pnpm %s as %s; the registry gives %s", pkg.from, version, corepack, sum)
-	}
-
-	pair := "ARG PNPM_VERSION=" + version + "\nARG PNPM_SHA512=" + sum
-	return pnpmARGs.ReplaceAllLiteral(containerfile, []byte(pair)), nil
+	return sum, nil
 }
 
 // sha512Hex returns the hex digest of a Subresource Integrity value,

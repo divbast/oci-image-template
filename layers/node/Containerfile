@@ -14,13 +14,16 @@
 # commit the tag names in an ARG beneath it, which its fetch stage checks
 # out, as Seerr's SEERR_VERSION and SEERR_COMMIT.
 ARG TEMPLATE_VERSION=0.2.0
-# The pnpm the app's package.json names in packageManager, exactly: its
-# tarball from the npm registry, checked by the sha512 the registry gives
-# as its dist.integrity, in hex. go run ./cmd/divbast-pins writes both
-# from package.json, and test/packagejson fails when they differ. Never
-# corepack, which would fetch pnpm by itself.
-ARG PNPM_VERSION=10.34.10
-ARG PNPM_SHA512=d3f54fd81d194586d220d5aeb3989e627aa3cd0ad8a26162bae2a4a6e0a4178d5e99056d8d33f63034b0633da942c7f59f843baba3716a9837a826c9aaa01e4a
+# The pnpm the app's package.json names in packageManager, exactly: the
+# tarball of its native binary for each architecture, the npm registry's
+# @pnpm/exe.linux-x64 and @pnpm/exe.linux-arm64, checked by the sha512
+# the registry gives as each one's dist.integrity, in hex. go run
+# ./cmd/divbast-pins writes all three from package.json, and
+# test/packagejson fails when the version differs. Never corepack, or
+# the pnpm package, which would fetch the binary by itself.
+ARG PNPM_VERSION=12.29.0
+ARG PNPM_SHA512_AMD64=983aee2829ac194aa37dd3e7f14b84f1ffc0cb33a73388ce39c57e6e23255304d9d899e6649db3d099f46acccdc5a322051ee7a7ca8abd4abe869fb31d86d341
+ARG PNPM_SHA512_ARM64=b5e8e75edc23c064c8fef990539a17e62c642f4116b4b8741dd8b6a3e50b68c371307317e2762657a597388e1bb58c47a42d5bcf7bf1f57855978bab0e0e48de
 # The runtime: Docker Hardened Images' Node 22, with no shell and no
 # package manager. It is the toolchain's Node release, whose headers an
 # app's native modules are built against: Renovate moves the two in one
@@ -33,24 +36,30 @@ FROM ${RUNTIME_IMAGE} AS runtime
 
 # The tools every stage below uses, on Docker Hardened Images' Node 22,
 # a release the app's package.json admits in engines.node, which
-# test/packagejson checks. pnpm is run by the image's Node from its
-# unpacked tarball, checked first against PNPM_SHA512 with sha512sum:
-# ADD's own --checksum compares only a sha256, which the registry does not
-# give. The image has no gzip, so Node's own zlib unpacks it for tar. An
-# app's own scripts may run pnpm by name, so /usr/local/bin/pnpm links to
-# it, which its first line runs with node.
+# test/packagejson checks. pnpm is its native binary, which needs no
+# Node, from the tarball for the architecture built for: both are
+# downloaded, since an ADD cannot name npm's x64 for Docker's amd64, and
+# both checked against their sha512 with sha512sum, ADD's own --checksum
+# comparing only a sha256, which the registry does not give. Of the
+# target's, only package/pnpm is unpacked, to /opt/pnpm/pnpm. The image
+# has no gzip, so Node's own zlib unpacks it for tar. An app's own
+# scripts may run pnpm by name, so /usr/local/bin/pnpm links to it.
 FROM dhi.io/node:26.15.1-debian13-dev@sha256:ccd41e196d97e7240b33b7c1cb99ffa239da64172c71170637927d558893725f AS toolchain
+ARG TARGETARCH
 ARG PNPM_VERSION
-ARG PNPM_SHA512
-ADD https://registry.npmjs.org/pnpm/-/pnpm-${PNPM_VERSION}.tgz /tmp/pnpm.tgz
+ARG PNPM_SHA512_AMD64
+ARG PNPM_SHA512_ARM64
+ADD https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-${PNPM_VERSION}.tgz /tmp/pnpm-amd64.tgz
+ADD https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/exe.linux-arm64-${PNPM_VERSION}.tgz /tmp/pnpm-arm64.tgz
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
-RUN echo "${PNPM_SHA512}  /tmp/pnpm.tgz" | sha512sum -c --quiet - \
+RUN printf '%s  %s\n' "${PNPM_SHA512_AMD64}" /tmp/pnpm-amd64.tgz "${PNPM_SHA512_ARM64}" /tmp/pnpm-arm64.tgz \
+        | sha512sum -c --strict --quiet - \
     && install -d /opt/pnpm \
-    && node -e "process.stdout.write(require('node:zlib').gunzipSync(require('node:fs').readFileSync(process.argv[1])))" /tmp/pnpm.tgz \
-        | tar -x -f - -C /opt/pnpm --strip-components=1 --no-same-owner \
-    && rm /tmp/pnpm.tgz \
+    && node -e "process.stdout.write(require('node:zlib').gunzipSync(require('node:fs').readFileSync(process.argv[1])))" "/tmp/pnpm-${TARGETARCH}.tgz" \
+        | tar -x -f - -C /opt/pnpm --strip-components=1 --no-same-owner package/pnpm \
+    && rm /tmp/pnpm-amd64.tgz /tmp/pnpm-arm64.tgz \
     && install -d /usr/local/bin \
-    && ln -s /opt/pnpm/bin/pnpm.cjs /usr/local/bin/pnpm \
+    && ln -s /opt/pnpm/pnpm /usr/local/bin/pnpm \
     && version=$(pnpm --version) \
     && if [[ "${version}" != "${PNPM_VERSION}" ]]; then \
         echo "ERROR: the pnpm tarball says it is ${version}, not ${PNPM_VERSION}" >&2; \
@@ -125,17 +134,14 @@ RUN echo "${PNPM_SHA512}  /tmp/pnpm.tgz" | sha512sum -c --quiet - \
 #    fi
 # pnpm never fetches another pnpm: by default it downloads and runs the
 # release packageManager names when that is not itself, checked against
-# nothing this file pins. With that off, pnpm would run on as itself and
-# say nothing, so the strict version check makes a packageManager that is
-# not PNPM_VERSION fail instead. pnpm 10 reads those two settings; pnpm 11
-# replaced both with pmOnFail, which it reads from pnpm_config_ variables
-# and not npm_config_ ones, and whose error is the same refusal. Each
-# ignores the other's, so all three are set, and build/containerfile_test.go
-# fails unless the pinned major's own are. An app adds what its own build
-# reads, as Seerr's NEXT_TELEMETRY_DISABLED.
-ENV npm_config_manage_package_manager_versions=false \
-    npm_config_package_manager_strict_version=true \
-    pnpm_config_pm_on_fail=error
+# nothing this file pins. pmOnFail=error makes a packageManager that is
+# not PNPM_VERSION fail instead; pnpm reads it from pnpm_config_
+# variables, and not npm_config_ ones. pnpm 10's own settings are not
+# set: pnpm 12 still reads them, and with them would run on as itself
+# and say nothing. build/containerfile_test.go fails unless the pinned
+# major's own are set. An app adds what its own build reads, as Seerr's
+# NEXT_TELEMETRY_DISABLED.
+ENV pnpm_config_pm_on_fail=error
 
 # The app's tree, at the path it has in the runtime. The demo is the
 # repository's own app/. An app built from an upstream replaces this COPY
@@ -144,7 +150,7 @@ ENV npm_config_manage_package_manager_versions=false \
 # pnpm install --frozen-lockfile writes a lockfile where there is none,
 # so the build fails without one.
 FROM toolchain AS fetch
-COPY app/package.json app/pnpm-lock.yaml app/server.js /app/
+COPY app/package.json app/pnpm-lock.yaml app/pnpm-workspace.yaml app/server.js /app/
 RUN test -f /app/pnpm-lock.yaml
 
 # Every dependency pnpm-lock.yaml locks, development ones included, since
@@ -161,8 +167,11 @@ RUN test -f /app/pnpm-lock.yaml
 # native blocks build what an app needs from source instead.
 # --ignore-pnpmfile keeps pnpm from loading a .pnpmfile.cjs, whose hooks
 # would run with the network on; test/packagejson fails if one appears,
-# and on any pnpm-workspace.yaml setting it does not know to be safe. The
-# demo has no dependency, so both find nothing to do.
+# and on any pnpm-workspace.yaml setting it does not know to be safe.
+# Both keep pnpm's metadata cache beside the store: pnpm install
+# --offline checks each package's release age against minimumReleaseAge
+# from the metadata pnpm fetch cached, and fails without it. The demo has
+# no dependency, so both find nothing to do.
 FROM fetch AS deps
 WORKDIR /app
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
@@ -170,8 +179,8 @@ RUN retry() { \
         for delay in 10 30 90; do "$@" && return 0; sleep "${delay}"; done; \
         "$@"; \
     }; \
-    retry node /opt/pnpm/bin/pnpm.cjs fetch --frozen-lockfile --ignore-scripts --ignore-pnpmfile --store-dir /pnpm/store
-RUN --network=none node /opt/pnpm/bin/pnpm.cjs install --offline --frozen-lockfile --ignore-scripts --ignore-pnpmfile --store-dir /pnpm/store
+    retry pnpm fetch --frozen-lockfile --ignore-scripts --ignore-pnpmfile --store-dir /pnpm/store --cache-dir /pnpm/cache
+RUN --network=none pnpm install --offline --frozen-lockfile --ignore-scripts --ignore-pnpmfile --store-dir /pnpm/store --cache-dir /pnpm/cache
 
 # An app's own build goes in a stage of its own here, FROM deps AS build,
 # with no network, as Seerr's runs next build and tsc; the stages below
@@ -231,16 +240,15 @@ RUN --network=none node /opt/pnpm/bin/pnpm.cjs install --offline --frozen-lockfi
 # into one with it. Then build/check-links.sh fails any link that
 # resolves to nothing or outside /app, and build/check-native.sh any
 # native code but the modules /tmp/native-modules lists, where native
-# block 2 wrote them: the demo has none, so any at all fails. pnpm 10
-# reads the prune's settings from npm_config_ variables, and pnpm 11 from
-# pnpm_config_ ones, as with pmOnFail above, so both are set.
+# block 2 wrote them: the demo has none, so any at all fails. pnpm reads
+# the prune's settings from pnpm_config_ variables, as with pmOnFail
+# above, with the store and cache the install used.
 FROM deps AS prune
 COPY build/check-links.sh /usr/local/bin/check-links
 COPY build/check-native.sh /usr/local/bin/check-native
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
-RUN --network=none npm_config_offline=true npm_config_store_dir=/pnpm/store \
-        pnpm_config_offline=true pnpm_config_store_dir=/pnpm/store \
-        node /opt/pnpm/bin/pnpm.cjs prune --prod --ignore-scripts; \
+RUN --network=none pnpm_config_offline=true pnpm_config_store_dir=/pnpm/store pnpm_config_cache_dir=/pnpm/cache \
+        pnpm prune --prod --ignore-scripts; \
     modules=(); \
     if [[ -f /tmp/native-modules ]]; then \
         mapfile -t modules </tmp/native-modules; \
