@@ -425,9 +425,8 @@ renamed for you. Then, in this order:
      5. In the justfile, delete `composer install` from `setup` and
         PHPStan from its comment, every `lint` line but the first, and the
         `dotnet-lint` and `node-lint` recipes. In `python-lint`, drop
-        `cd layers/python && `, and change `-C layers/python` to `-C .`,
-        so it lints the root, and run it from `lint`, after the first
-        line. The first
+        `cd layers/python && `, so it lints the root, and run it from
+        `lint`, after the first line. The first
         line's `app-lint` lints the root Containerfile, now the Python
         one, and its apt lock, so `lint`'s comment says
         the Docker daemon must be logged in to dhi.io for its images, and
@@ -677,8 +676,9 @@ renamed for you. Then, in this order:
    no source release's `[build-system]` names, or a bound it adds, each
    with its reason, and runs `go run ./cmd/divbast-ci-checkout`, then
    `go -C .ci run ./cmd/divbast-pins -C ..`. With
-   no Python of its own left, it also drops ruff and ty, `python-lint`'s
-   first line, `ruff.toml` and `ty.toml`. A Node app deletes the demo,
+   no Python of its own left, it also drops ruff and ty, the
+   `python-lint` recipe and the `lint` line that runs it, `ruff.toml` and
+   `ty.toml`. A Node app deletes the demo,
    `app/`, which its fetch stage replaced at step 4; names its entry
    point in `cmd/divbast-template/main.go`'s `node` and in `serverArgv`'s
    comment, the files and folders it writes in `/config` in `written`,
@@ -783,9 +783,9 @@ the last one and before its own daily slot.
 - `just lint` runs every lint gate, and needs a running Docker daemon, for
   `docker build --check`, logged in to dhi.io for the .NET, Python and
   Node layers' images, which it reads and, for the .NET layer, runs; and
-  the network, since `python-lint` checks the Python layer's project
+  the network, since `app-lint` checks the Python layer's project
   against upstream's requirements files, and `node-lint` the Node
-  layer's pnpm pin against the npm registry. `python-lint` also runs ruff
+  layer's pnpm pin against the npm registry. `python-lint` runs ruff
   and ty over the layer's demo, and `node-lint` the Node layer's Go
   tests, ShellCheck and shfmt over its check scripts, hadolint and
   `docker build --check`.
