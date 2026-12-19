@@ -307,8 +307,8 @@ divbast/ci's `divbast-apt-lock` resolves for amd64 and arm64 into
 `app-lint` runs its `-check` over the layer, offline. `just lint` runs
 `python-lint`: ruff format and ruff check, under every rule but the
 four `ruff.toml` lifts, each with its reason, and ty, under `ty.toml`,
-over the demo and the import test's script; then `just ci-tools` and
-divbast/ci's `.ci/bin/divbast-pins -C layers/python -check`, which
+over the demo and the import test's script. ci's `app-lint` runs
+`.ci/bin/divbast-pins -C layers/python -check` over the layer, which
 reads the upstream requirements files `python/sources.toml` names and
 the source releases `uv.lock` takes, and has uv check `uv.lock` offline.
 Then hadolint and `docker build --check` over the Containerfile. In CI, the lint job first verifies the layer's
@@ -579,9 +579,10 @@ Once in place, these hold of it, and of Seerr:
   `golangci-lint fmt --diff` and `golangci-lint run`), `go-test`, `reuse
   lint`, hadolint, `docker build --check`, PHPStan over the PHP layer,
   `dotnet-lint`, hadolint and `docker build --check` over the .NET layer,
-  `python-lint` (ruff, ty and the project check), hadolint and
+  `python-lint` (ruff and ty), hadolint and
   `docker build --check` over the Python layer, `divbast-apt-lock -check`
-  over its apt lock (in `app-lint`), and `node-lint` (Go
+  over its apt lock and `divbast-pins -check` over its project (in
+  `app-lint`), and `node-lint` (Go
   tests, ShellCheck, shfmt, hadolint, `docker build --check` and the pnpm
   pin check) over the Node layer.
   `go-test` runs every Go test under the race detector; the acceptance
