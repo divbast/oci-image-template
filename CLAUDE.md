@@ -320,7 +320,7 @@ test and `python/pip_check.py`'s test, whose tests run python3 from
 `pyproject.toml` with `rangeStrategy` `in-range-only`, so it moves
 `uv.lock` within the ranges and never rewrites a generated one, and its
 lock file maintenance runs `uv lock --upgrade` on Mondays and Tuesdays,
-held 3 days by `exclude-newer`; `renovate.json`'s second rule has each
+taking the newest releases; `renovate.json`'s second rule has each
 of those pull requests run `go run ./cmd/divbast-ci-checkout`, then
 divbast/ci's `go -C .ci run ./cmd/divbast-pins -C ../layers/python`, so
 the build group follows the source releases the lock moves to. Its third
@@ -334,9 +334,7 @@ that pull request. A later rule's `postUpgradeTasks` replace an earlier
 one's whole, and the repository's rules come after the presets', so
 these are the tasks those updates run. uv in
 `mise.toml` and the Containerfile's uv image share the group "uv", but
-the image's bump may come alone: Docker tags carry no release date, so
-the 3-day hold delays only the mise.toml uv, which joins that pull
-request once it is 3 days old. The org preset's managers move
+the image's bump may come alone. The org preset's managers move
 `apt.toml`'s roots, its image and its index date, and `renovate.json`'s
 first rule makes each such pull request run
 `go run ./cmd/divbast-ci-checkout` and
@@ -365,8 +363,9 @@ byte-for-byte copy of ci's, which `go-lint` checks.
   judged for the image's Linux CPython, each backend's asks met together
   with `build`'s in one range, and asks no release meets together an
   error naming both; locks again until that group stays;
-  `requires-python` the Containerfile's Python, and `[tool.uv]` `exclude-newer = "3 days"` and
-  `environments` CPython on Linux alone; then has uv resolve it into
+  `requires-python` the Containerfile's Python, and `[tool.uv]`
+  `environments` CPython on Linux alone, with no `exclude-newer`, so uv
+  takes the newest release; then has uv resolve it into
   `uv.lock`, in a copy, so a set uv cannot solve fails with uv's message
   and writes nothing. It sets `ty.toml`'s `python-version` too. `-check`
   holds `pyproject.toml` and `ty.toml` to the sources and to the source

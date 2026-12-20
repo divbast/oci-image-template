@@ -55,7 +55,7 @@ built in their Python `-dev` image. The venv's packages are a uv project:
 divbast/ci's `divbast-pins` writes `pyproject.toml` from upstream's own
 requirements files and the app's extra ones, which
 `python/sources.toml` names, and uv resolves it into `uv.lock`, taking
-no release younger than 3 days. Its build backends are what each source
+the newest release that fits. Its build backends are what each source
 release `uv.lock` takes asks for in its `[build-system]`, read from the
 release itself, so they move with the lock. The build fetches every file `uv.lock`
 names by its sha256; then, with no network, the pure packages install
@@ -262,12 +262,10 @@ The pull requests Renovate opens here are:
   that Python in the same pull request. Renovate's `pep621` manager moves
   `uv.lock` within `pyproject.toml`'s ranges, and never the ranges, which
   are generated, and its lock file maintenance runs `uv lock --upgrade`
-  on Mondays and Tuesdays; `exclude-newer` holds every resolve to
-  releases at least 3 days old. uv in `mise.toml` and the
+  on Mondays and Tuesdays, and the resolve takes the newest releases
+  (`pyproject.toml` sets no `exclude-newer`). uv in `mise.toml` and the
   Containerfile's uv image share the group "uv", but the image's bump
-  may come alone: Docker tags carry no release date, so the 3-day hold
-  delays only the mise.toml uv, which joins that pull request once it is
-  3 days old. The Python layer's
+  may come alone. The Python layer's
   `apt.toml` moves by the org preset's managers, in that same pull
   request: its roots, its `-dev` image with the Containerfile's, and
   DHI's index date at most once a day, since the roots and the images
@@ -726,9 +724,9 @@ renamed for you. Then, in this order:
    package that starts private is made public in its settings, and the
    button run again. **Then** turn slots on in `stall.yml`: remove its
    `checks` line, whose default runs every check ci's `stall.yml` has
-   (open, stuck, renovate, slots, lookups, starved and flaky), and add
+   (open, stuck, renovate, slots, lookups and flaky), and add
    `published: ghcr.io/divbast/<app>:latest` under its `with`. A
-   repository that sets its own list adds `starved` and `flaky` to it.
+   repository that sets its own list adds `flaky` to it.
    LibreSpeed's `stall.yml` is that shape: `published` alone. In that
    order: until the image is public, slots count every slot run since the
    repository was made as a lost slot. Then rewrite what says the app
