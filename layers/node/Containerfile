@@ -21,9 +21,9 @@ ARG TEMPLATE_VERSION=0.2.0
 # ./cmd/divbast-pins writes all three from package.json, and
 # test/packagejson fails when the version differs. Never corepack, or
 # the pnpm package, which would fetch the binary by itself.
-ARG PNPM_VERSION=12.29.0
-ARG PNPM_SHA512_AMD64=983aee2829ac194aa37dd3e7f14b84f1ffc0cb33a73388ce39c57e6e23255304d9d899e6649db3d099f46acccdc5a322051ee7a7ca8abd4abe869fb31d86d341
-ARG PNPM_SHA512_ARM64=b5e8e75edc23c064c8fef990539a17e62c642f4116b4b8741dd8b6a3e50b68c371307317e2762657a597388e1bb58c47a42d5bcf7bf1f57855978bab0e0e48de
+ARG PNPM_VERSION=12.30.1
+ARG PNPM_SHA512_AMD64=58c3f0230b0a7b1eddd721dc26df9c6da0d5ddc82a1b6ea455fdfed03e2593451b8dd3f08b63a94e1da58fb5da782f722ef718e329b0c0368ae8ff932eb3f969
+ARG PNPM_SHA512_ARM64=dd28802b2e83e3e16cee3cb7c4d21d2f56edd4083d0c3f0ae45181844579a2e3195c9f1705c04476a66b772a70a14debe7c9bf9ddf6acbda5191a3309daa5e46
 # The runtime: Docker Hardened Images' Node 22, with no shell and no
 # package manager. It is the toolchain's Node release, whose headers an
 # app's native modules are built against: Renovate moves the two in one
