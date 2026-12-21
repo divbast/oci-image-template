@@ -21,7 +21,7 @@ FROM ${RUNTIME_IMAGE}
 # FROM ${RUNTIME_IMAGE}. The binary divbast/frankenphp builds, by digest:
 # CI refuses it unless that repository's own build on main attested it.
 # Name the image here and nowhere else.
-COPY --from=ghcr.io/divbast/frankenphp:baikal@sha256:ec388332130b9c631b8e1bd319a7af11bdcb3db77f5b28fd54fc55b60b10551c --chmod=0755 /frankenphp /usr/local/bin/frankenphp
+COPY --from=ghcr.io/divbast/frankenphp:baikal@sha256:c5a1dc017a112d02f17f7cadef71fb04b6aef2ab207afe52da8d21b515a3681a --chmod=0755 /frankenphp /usr/local/bin/frankenphp
 
 # Root-owned, and never written: everything that changes lives on /tmp. No
 # --chmod on these, because COPY gives a directory it creates the file's
