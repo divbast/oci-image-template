@@ -1,6 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>divbast/renovate-config", "github>divbast/renovate-config:app"],
+  "description": "ignorePaths replaces the presets' list, since Renovate does not merge the option, so it is that list with test/go.mod and layers/python/test/go.mod added. Each replaces github.com/divbast/ci with the checkout just setup makes, .ci at the root. Renovate's clone has no .ci, so Go cannot load either module there and Renovate leaves them alone. test/go.mod is kept tidy instead by the rule below for divbast/ci. README.md's step 0 drops layers/python/test/go.mod with layers/.",
+  "ignorePaths": ["**/node_modules/**", "**/bower_components/**", "**/vendor/**", "**/examples/**", "**/__tests__/**", "**/__fixtures__/**", "**/.mise/locks/**", "**/.config/mise/locks/**", "test/go.mod", "layers/python/test/go.mod"],
   "packageRules": [
     {
       "description": "The Python layer keeps its apt.toml in layers/python, where the org preset's rule for a root apt.toml does not reach. Whatever moves there, a root, the -dev image or the index date, changes the inputs layers/python/apt.lock.json was resolved from, so the same pull request runs go run ./cmd/divbast-ci-checkout, which puts divbast/ci at its pinned commit into .ci, then divbast-apt-lock from there, pointed at the layer, both of which ci's Renovate allows. The preset's DHI images and packages group already puts the layer's roots, its index date, the apt.toml image and the Containerfile FROM it must equal in one branch, which runs every task its updates name. README.md's step 0 deletes this rule with layers/: at an app's root, the preset's rule runs the same commands with -C ..",
@@ -38,12 +40,12 @@
       }
     },
     {
-      "description": "divbast-pins comes from divbast/ci at the commit the workflows pin, so a new release of ci can change what it writes. The pull request that moves ci's pins runs it too, so the Python layer's generated files follow ci in the same pull request rather than failing app-lint's divbast-pins -check after it. Its fileFilters are those of the two rules above that run it.",
+      "description": "divbast-pins comes from divbast/ci at the commit the workflows pin, so a new release of ci can change what it writes. The pull request that moves ci's pins runs it too, so the Python layer's generated files follow ci in the same pull request rather than failing app-lint's divbast-pins -check after it. Its fileFilters are those of the two rules above that run it. The test module builds on ci's harness from .ci, so a new release of ci can need a newer Go or modules of its own there: go -C test mod tidy, last, writes them to test/go.mod and test/go.sum, which ci's Renovate allows too. README.md's step 0 keeps this rule in every app, for the test module, and says what of the Python layer's an app drops from it.",
       "matchManagers": ["github-actions"],
       "matchPackageNames": ["divbast/ci"],
       "postUpgradeTasks": {
-        "commands": ["go run ./cmd/divbast-ci-checkout", "go -C .ci run ./cmd/divbast-pins -C ../layers/python"],
-        "fileFilters": ["layers/python/pyproject.toml", "layers/python/uv.lock", "layers/python/ty.toml", "layers/python/ruff.toml"],
+        "commands": ["go run ./cmd/divbast-ci-checkout", "go -C .ci run ./cmd/divbast-pins -C ../layers/python", "go -C test mod tidy"],
+        "fileFilters": ["layers/python/pyproject.toml", "layers/python/uv.lock", "layers/python/ty.toml", "layers/python/ruff.toml", "test/go.mod", "test/go.sum"],
         "executionMode": "branch",
         "installTools": { "golang": {}, "python": {}, "uv": {} }
       }

@@ -97,9 +97,18 @@ dotnet-lint:
 # The Python layer's demo and import test script, formatted as ruff format
 # leaves them, under every ruff rule but the few its ruff.toml lifts, and
 # type-checked by ty, with no cache written to the checkout. app-lint runs
-# divbast-pins -check over its uv project
+# divbast-pins -check over its uv project. Then the import test's own Go
+# module, under the gates and the race detector go-lint and go-test run
+# the root and test/ under, which do not reach it
 python-lint:
     cd layers/python && ruff format --no-cache --check . && ruff check --no-cache . && ty check .
+    go -C layers/python/test build ./...
+    go -C layers/python/test vet ./...
+    go -C layers/python/test fix -diff ./...
+    go -C layers/python/test mod tidy -diff
+    cd layers/python/test && golangci-lint fmt -c ../../../.ci/go/golangci.yml --diff ./...
+    cd layers/python/test && golangci-lint run -c ../../../.ci/go/golangci.yml ./...
+    go -C layers/python/test test -race -count=1 ./...
 
 # The Node layer, whole: its Go packages' tests, the PID 1, the pin tool
 # and the build-stage checks' fixture tests among them, under the race
