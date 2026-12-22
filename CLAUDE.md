@@ -307,16 +307,17 @@ divbast/ci's `divbast-apt-lock` resolves for amd64 and arm64 into
 `app-lint` runs its `-check` over the layer, offline. `just lint` runs
 `python-lint`: ruff format and ruff check, under every rule but the
 four `ruff.toml` lifts, each with its reason, and ty, under `ty.toml`,
-over the demo and the import test's script. ci's `app-lint` runs
-`.ci/bin/divbast-pins -C layers/python -check` over the layer, which
-reads the upstream requirements files `python/sources.toml` names and
-the source releases `uv.lock` takes, and has uv check `uv.lock` offline.
+over the demo and the import test's script; then the Go gates and tests
+over `layers/python/test`, the import test's own Go module. ci's
+`app-lint` runs `.ci/bin/divbast-pins -C layers/python -check` over the
+layer, which reads the upstream requirements files
+`python/sources.toml` names and the source releases `uv.lock` takes, and has uv check `uv.lock` offline.
 Then hadolint and `docker build --check` over the Containerfile. In CI,
 the lint job first verifies the layer's images, through `build.yml`'s
-`verify-containerfiles`. The Go gates reach the layer's probe, its import
-test and `python/pip_check.py`'s test, whose tests run python3 from
-`mise.toml`. Its Python packages move here by the app preset's rules for
-`layers/python`: Renovate's `pep621` manager reads
+`verify-containerfiles`. The root's Go gates reach the layer's probe and
+`python/pip_check.py`'s test, which, like the import test's, runs python3
+from `mise.toml`. Its Python packages move here by the app preset's rules
+for `layers/python`: Renovate's `pep621` manager reads
 `pyproject.toml` with `rangeStrategy` `in-range-only`, so it moves
 `uv.lock` within the ranges and never rewrites a generated one, and its
 lock file maintenance runs `uv lock --upgrade` on Mondays and Tuesdays,
@@ -330,8 +331,9 @@ allows, on a new DHI Python, so `pyproject.toml`'s `requires-python`,
 Python, which uv needs, moves in the same "DHI images and packages" pull
 request. Its fourth rule runs them on the pull request that moves
 divbast/ci's pins, so the generated files follow a new divbast-pins in
-that pull request. A later rule's `postUpgradeTasks` replace an earlier
-one's whole, and the repository's rules come after the presets', so
+that pull request, then `go -C test mod tidy` for the test module
+("Three Go modules" below). A later rule's `postUpgradeTasks` replace an
+earlier one's whole, and the repository's rules come after the presets', so
 these are the tasks those updates run. uv in
 `mise.toml` and the Containerfile's uv image share the group "uv", but
 the image's bump may come alone. The org preset's managers move
@@ -377,8 +379,10 @@ byte-for-byte copy of ci's, which `go-lint` checks.
   `test/acceptance/imports` lists, from each `*.dist-info/RECORD` in the
   image's venv, the top-level modules every distribution installs, and
   imports each with the venv's Python under the contract's confinement
-  and no network; a failure names the module and its distribution. Step 0
-  moves it beside the acceptance suite. A module that legitimately cannot
+  and no network; a failure names the module and its distribution. Here it
+  is a Go module of its own, `layers/python/test/go.mod`; step 0 moves it
+  beside the acceptance suite, into that suite's module, and deletes that
+  file. A module that legitimately cannot
   import is for review, never an exclusion list
 
 Once in place, these hold of it, and of SABnzbd:
@@ -535,8 +539,9 @@ Once in place, these hold of it, and of Seerr:
     this repository's root: `divbast-pin`, `divbast-verify-images`,
     `divbast-scan`, `divbast-testcount`, `divbast-published-revision`,
     `divbast-publish-decision`, `divbast-stall` and the rest;
-  - the acceptance `harness` and the `contract` suite, which `go.mod`
-    requires through `replace github.com/divbast/ci => ./.ci`;
+  - the acceptance `harness` and the `contract` suite, which
+    `test/go.mod` requires through `replace github.com/divbast/ci =>
+    ../.ci`, and `layers/python/test/go.mod` through its own;
   - `go/golangci.yml`, the one golangci-lint configuration, and
     `.github/actionlint.yaml`.
 
@@ -551,9 +556,11 @@ Once in place, these hold of it, and of Seerr:
   `renovate.json` adds four rules of its own, which run the Python
   layer's apt lock command, and divbast/ci's divbast-pins on the layer's
   pep621 updates and lock file maintenance, on a new DHI Python and on a
-  new divbast/ci; an app deletes all four at step 0, carries the last
-  three at its root with `-C ..`, and adds its upstream's manager and
-  rule there
+  new divbast/ci; that last one also runs `go -C test mod tidy`. At step
+  0 an app deletes the first three and keeps the last, less what is the
+  Python layer's; a Python app carries the last three at its root with
+  `-C ..`.
+  Every app adds its upstream's manager and rule there
 - **divbast/infra** holds the org's settings, this repository's rulesets
   and its template flag, the `divbast-renovate` App, the `renovate`
   environment and `OCI_IMAGE_TEMPLATE_AUTOMERGE`
@@ -567,25 +574,26 @@ Once in place, these hold of it, and of Seerr:
 - `just build` — build the image locally. It does not verify the images it
   builds from; `just ci-tools && .ci/bin/divbast-verify-images` does, with
   cosign from `mise.toml`
-- `just acceptance` — `go test ./test/acceptance/...` against the image
+- `just acceptance` — `go -C test test ./acceptance/...` against the image
   `just build` wrote, under `ENGINE` (docker unless it says podman),
   through `divbast-testcount`, which fails the run unless a test passed and
   none failed or skipped. `just IMAGE=… acceptance` tests another image.
-  `ENGINE=docker IMAGE=localhost/oci-image-template:dev mise exec -- go test
-  -run TestServes ./test/acceptance/` runs one test
+  `ENGINE=docker IMAGE=localhost/oci-image-template:dev mise exec -- go -C
+  test test -run TestServes ./acceptance/` runs one test
 - `just test` — build, then the acceptance suite
 - `just lint` — pinact, zizmor, actionlint, ShellCheck and shfmt, the Go
   gates (the compiler, `go vet`, `go fix -diff`, `go mod tidy -diff`,
-  `golangci-lint fmt --diff` and `golangci-lint run`), `go-test`, `reuse
-  lint`, hadolint, `docker build --check`, PHPStan over the PHP layer,
-  `dotnet-lint`, hadolint and `docker build --check` over the .NET layer,
-  `python-lint` (ruff and ty), hadolint and
+  `golangci-lint fmt --diff` and `golangci-lint run`) and `go-test`, each
+  at the root and in `test/`, `reuse lint`, hadolint, `docker build --check`,
+  PHPStan over the PHP layer, `dotnet-lint`, hadolint and `docker build
+  --check` over the .NET layer,
+  `python-lint` (ruff, ty and the import test's Go module), hadolint and
   `docker build --check` over the Python layer, `divbast-apt-lock -check`
   over its apt lock and `divbast-pins -check` over its project (in
   `app-lint`), and `node-lint` (Go
   tests, ShellCheck, shfmt, hadolint, `docker build --check` and the pnpm
   pin check) over the Node layer.
-  `go-test` runs every Go test under the race detector; the acceptance
+  `go-test` runs the Go tests under the race detector; the acceptance
   suite skips there, since `IMAGE` is unset
 - `just archive`, `just scan` — write the image as an OCI archive, then run
   `divbast-scan` over it and the published `:latest`. Needs network access
@@ -683,6 +691,20 @@ Once in place, these hold of it, and of Seerr:
   host, ask for the same one. The assertions (`StatusIs`, `Answers`,
   `Refuses` and the rest) are the harness's too, shared with every divbast
   image. An app gives each thing it serves a test, one topic per file
+- **Three Go modules, two in an app.** The root module is the app's own
+  code, `cmd/divbast-ci-checkout` and the layers' Go code, and **never
+  imports divbast/ci**, so Renovate, whose clone has no `.ci`, can update
+  it. `test/go.mod` is the acceptance suite's, and `layers/python/test/go.mod`
+  the Python layer's import test's; each replaces divbast/ci with the
+  checkout in `.ci`. Code that imports divbast/ci goes in one of those two.
+  `renovate.json` lists both in `ignorePaths` (the presets' list
+  restated), and after each move of ci's pin runs
+  `go run ./cmd/divbast-ci-checkout`, then `go -C test mod tidy`; so every
+  app keeps `cmd/divbast-ci-checkout`.
+  ci's Renovate allows no such command for `layers/python/test`, whose
+  `go` line is raised by hand when ci's is. ci's `go-lint`, `go-test` and
+  `acceptance` cover the root and `test/`, and `python-lint` runs the same
+  gates in `layers/python/test`
 - **Go is modern and idiomatic, and linted strictly**, under ci's
   `go/golangci.yml`. Bash is for what is short and will stay so: the
   justfile's recipes. A check that runs inside a Containerfile build stage

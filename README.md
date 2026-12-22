@@ -212,15 +212,17 @@ fails the publish job anywhere else.
 
 Every input the Containerfile names is pinned by digest: the `golang`
 builder and the distroless runtime. The app is the standard library alone,
-so `go.mod` requires nothing but divbast/ci's harness for its tests. The
-PHP layer's fragment pins the FrankenPHP binary by the digest of
-`ghcr.io/divbast/frankenphp:baikal`, and the .NET, Python and Node
-layers' Containerfiles their Docker Hardened Images by tag and digest;
-the Node layer's pnpm is pinned by version and sha512, which
-`divbast-pins` writes from the demo's `package.json`. The Python layer's
-toolchain installs the Debian packages `layers/python/apt.toml` names,
-and only those builds: divbast/ci's `divbast-apt-lock` resolves them,
-every dependency included, for amd64 and arm64, into
+so the root `go.mod` requires nothing. divbast/ci's harness, which the
+tests import, is required by `test/go.mod` and `layers/python/test/go.mod`
+alone, from the checkout in `.ci`, so Renovate, which has none, ignores
+those two and updates the root module. The PHP layer's fragment pins the
+FrankenPHP binary by the digest of `ghcr.io/divbast/frankenphp:baikal`,
+and the .NET, Python and Node layers' Containerfiles their Docker Hardened
+Images by tag and digest; the Node layer's pnpm is pinned by version and
+sha512, which `divbast-pins` writes from the demo's `package.json`. The
+Python layer's toolchain installs the Debian packages
+`layers/python/apt.toml` names, and only those builds: divbast/ci's
+`divbast-apt-lock` resolves them, every dependency included, for amd64 and arm64, into
 `layers/python/apt.lock.json`, each at its exact build and with its
 `.deb`'s sha256, and ci's `apt-locked` installs exactly that list.
 
@@ -230,8 +232,9 @@ morning, after every merge to `main`, whenever CI finishes on one of its
 branches and when the Dependency Dashboard issue is edited, from
 `.github/workflows/renovate.yml`, as the divbast org's `divbast-renovate`
 GitHub App. Its settings are divbast/renovate-config's shared presets, and
-`renovate.json` adds two rules to them, for the Python layer's apt lock
-and its build group.
+`renovate.json` adds four rules to them, for the Python layer's apt lock
+and its generated files; the one for divbast/ci's pins also keeps
+`test/go.mod` tidy.
 The pull requests Renovate opens here are:
 
 - A new Go release, as a `golang` image, arrives as a pull request that
@@ -250,7 +253,11 @@ The pull requests Renovate opens here are:
   and its target framework follows its SDK, so a .NET major moves nothing
   else in the template.
 - A release of divbast/ci arrives as one pull request that moves every
-  workflow's pin of it together.
+  workflow's pin of it together, and runs `go -C test mod tidy`, so the
+  test module follows ci's harness. Nothing does that for
+  `layers/python/test/go.mod`: a release that raises ci's `go` line fails
+  `python-lint` until `go -C layers/python/test mod tidy` is run and
+  committed by hand.
 - The toolchain in `mise.toml` and PHPStan in `layers/php/composer.lock`
   move by pull requests of their own.
 - The Python and Node layers' pins move by the app preset's rules for
@@ -317,16 +324,25 @@ renamed for you. Then, in this order:
 0. **Go, PHP, .NET, Python or Node.** Choose once, first, since every
    step after names the files of one of them. Each of the five deletes
    `layers/`, so
-   `.dockerignore`'s `layers/` line goes too, with its comment, and
-   `renovate.json`'s `packageRules`, whose one rule is the Python layer's
-   apt lock. With `layers/` goes the lint and verification of each layer
+   `.dockerignore`'s `layers/` line goes too, with its comment. In
+   `renovate.json`, `ignorePaths` keeps `test/go.mod`, the acceptance
+   suite's own module, and drops `layers/python/test/go.mod`. Of its
+   `packageRules`, the last, for divbast/ci, stays in every app, and so
+   does `cmd/divbast-ci-checkout`, which it runs: it keeps `test/go.mod`
+   tidy. The first three, the Python layer's, go, and so does what the
+   divbast/ci rule has of that layer's: the `divbast-pins`
+   command, the `layers/python/` paths in `fileFilters`, and `python` and
+   `uv` in `installTools`. A Python app keeps some of these at its root, as
+   its steps say. The descriptions follow.
+   With `layers/` goes the lint and verification of each layer
    the app does not move. The
    .NET layer's are the justfile's `dotnet-lint` recipe and the three
    `lint` lines after PHPStan's, which run it, hadolint and
    `docker build --check` on the layer. The Python layer's are the
-   justfile's `python-lint` recipe and the three `lint` lines after those,
-   which run it, hadolint and `docker build --check` on that layer, and
-   `mise.toml`'s ruff, ty, uv and Python, with their comments. The Node
+   justfile's `python-lint` recipe, the import test's Go gates in it
+   included, and the three `lint` lines after those, which run it,
+   hadolint and `docker build --check` on that layer, and `mise.toml`'s
+   ruff, ty, uv and Python, with their comments. The Node
    layer's are the justfile's `node-lint` recipe and the `lint` line after
    those, which runs it. What `lint`'s comment
    says of the layers, dhi.io and the network goes with them, and so does
@@ -338,15 +354,17 @@ renamed for you. Then, in this order:
    they would hide any `bin/` or `obj/` under a `src/` of the app's own
    from git and the build.
    - **A Go app** keeps the Go core: `cmd/template`, `internal/server` and
-     the Containerfile as they are. Delete `layers/`,
-     `cmd/divbast-ci-checkout`, which only an `apt.toml` needs, the
-     justfile's `composer install` and PHPStan lines, and `php: true` on
+     the Containerfile as they are. Delete `layers/`, the justfile's
+     `composer install` and PHPStan lines, and `php: true` on
      `build.yml`'s `check` job.
    - **A PHP app** served by FrankenPHP moves `layers/php` into place:
      `git mv layers/php/* .` (its `caddy/`, `php/`, `public/`, `rootfs/`,
-     `phpstan.neon` and Composer's files), then deletes `cmd/`,
-     `internal/` and `layers/`. In the Containerfile, the fragment's lines
-     replace the Go app's, each where its comment says: the
+     `phpstan.neon` and Composer's files), then deletes `cmd/template`,
+     `internal/` and `layers/`, so the root module is
+     `cmd/divbast-ci-checkout` alone, whose binary `go build ./...` then
+     writes at the root: add `/divbast-ci-checkout` to `.gitignore`. In the
+     Containerfile, the
+     fragment's lines replace the Go app's, each where its comment says: the
      `RUNTIME_IMAGE` `ARG`, the build stage and the `COPY` from it, the
      `HEALTHCHECK` and the `ENTRYPOINT`. Its `FROM ${RUNTIME_IMAGE}` is
      the Containerfile's own, already there, which stands in the fragment
@@ -363,9 +381,11 @@ renamed for you. Then, in this order:
      [Prowlarr](https://github.com/divbast/prowlarr-oci-image) is the fully
      tested .NET app to follow. The layer's `Containerfile` is a whole one,
      written for the layout this leaves. From the repository's root:
-     1. `git rm -r cmd internal layers/php layers/python layers/node Containerfile`.
-     2. `git mv layers/dotnet/test/* test/`, beside `test/acceptance`.
-     3. `git mv layers/dotnet/Containerfile layers/dotnet/cmd layers/dotnet/internal layers/dotnet/src .`
+     1. `git rm -r cmd/template internal layers/php layers/python layers/node Containerfile`.
+     2. `git mv layers/dotnet/test/* test/`, beside `test/acceptance`, whose
+        module, `test/go.mod`, they join, and
+        `git mv layers/dotnet/cmd/* cmd/`.
+     3. `git mv layers/dotnet/Containerfile layers/dotnet/internal layers/dotnet/src .`
         Then delete the Containerfile's opening comment, on the layer and
         this move, which no longer holds.
      4. `rm -rf layers`: nothing tracked is left in it, but PHPStan's
@@ -402,11 +422,11 @@ renamed for you. Then, in this order:
      tested Python app to follow. The layer's `Containerfile` is a whole
      one, written for the layout this leaves. From the repository's root:
      1. `git rm -r cmd/template internal layers/php layers/dotnet layers/node Containerfile`.
-        `cmd/divbast-ci-checkout` stays, for Renovate's apt lock and
-        divbast-pins commands.
      2. `git mv layers/python/cmd/* cmd/`, then
         `git mv layers/python/Containerfile layers/python/apt.toml layers/python/apt.lock.json layers/python/apt.lock.json.license layers/python/pyproject.toml layers/python/pyproject.toml.license layers/python/uv.lock layers/python/uv.lock.license layers/python/internal layers/python/app layers/python/python layers/python/ruff.toml layers/python/ty.toml .`
-        and `git mv layers/python/test/acceptance/imports test/acceptance/`.
+        and `git mv layers/python/test/acceptance/imports test/acceptance/`,
+        where the import test joins the suite's module, `test/go.mod`, and
+        `git rm layers/python/test/go.mod`.
         Then delete the Containerfile's opening comment, on the layer and
         this move, which no longer holds. In `apt.toml`'s opening comment,
         delete its last sentence, on step 0, and in the command above it
@@ -422,9 +442,10 @@ renamed for you. Then, in this order:
         rename with the module.
      5. In the justfile, delete `composer install` from `setup` and
         PHPStan from its comment, every `lint` line but the first, and the
-        `dotnet-lint` and `node-lint` recipes. In `python-lint`, drop
-        `cd layers/python && `, so it lints the root, and run it from
-        `lint`, after the first line. The first
+        `dotnet-lint` and `node-lint` recipes. Of `python-lint`, keep only
+        its first line, without `cd layers/python && `, so it lints the
+        root, and run it from `lint`, after the first line, whose own Go
+        gates now reach the import test. The first
         line's `app-lint` lints the root Containerfile, now the Python
         one, and its apt lock, so `lint`'s comment says
         the Docker daemon must be logged in to dhi.io for its images, and
@@ -449,7 +470,7 @@ renamed for you. Then, in this order:
         `layers/python/pyproject.toml` with the path at the root: the
         `pep621` manager for `pyproject.toml`, with `rangeStrategy`
         `in-range-only`, since divbast-pins generates its ranges. Then
-        replace its four rules for the layer with the three that run
+        keep three of its rules for the layer, the ones that run
         divbast/ci's divbast-pins, their paths at the root and `-C ..` in
         place of `-C ../layers/python`, so each runs
         `go run ./cmd/divbast-ci-checkout`, then
@@ -463,7 +484,9 @@ renamed for you. Then, in this order:
         move to the new Python, with `fileFilters` `pyproject.toml`,
         `uv.lock`, `ty.toml` and `ruff.toml`; and the one for the pull
         request that moves divbast/ci's pins, with the same
-        `fileFilters`, so the files follow a new divbast-pins. Each sets
+        `fileFilters`, so the files follow a new divbast-pins, which also
+        keeps `go -C test mod tidy` last, and `test/go.mod` and
+        `test/go.sum` in its `fileFilters`. Each sets
         `installTools` to `{ "golang": {}, "python": {}, "uv": {} }`:
         Renovate's containerbase installs uv as a pip tool, which needs
         Python installed first, so a rule that names uv alone fails with
@@ -481,10 +504,8 @@ renamed for you. Then, in this order:
      tested Node app to follow. The layer's `Containerfile` is a whole
      one, written for the layout this leaves. From the repository's root:
      1. `git rm -r cmd/template internal layers/php layers/dotnet layers/python Containerfile`.
-        An app that enables the native blocks keeps
-        `cmd/divbast-ci-checkout`, for Renovate's apt lock command;
-        another deletes it too.
-     2. `git mv layers/node/test/* test/`, beside `test/acceptance`, and
+     2. `git mv layers/node/test/* test/`, beside `test/acceptance`, whose
+        module, `test/go.mod`, they join, and
         `git mv layers/node/cmd/* cmd/`.
      3. `git mv layers/node/Containerfile layers/node/internal layers/node/app layers/node/build layers/node/renovate-bounds.json layers/node/renovate-bounds.json.license .`
         Then delete the Containerfile's opening comment, on the layer and
@@ -568,8 +589,12 @@ renamed for you. Then, in this order:
 1. **Names.** Pick the app's name, `<app>`: the image will be
    `ghcr.io/divbast/<app>`. Set it in:
    - `go.mod`'s module path, `github.com/divbast/<repository>`, and every
-     import of it, in `cmd/` and `internal/` and their tests, which a PHP
-     app no longer has;
+     import of it, in `cmd/` and `internal/` and their tests, of which a
+     PHP app has none; and `test/go.mod`'s, the same with `/test` after
+     it. A suite that imports the root module also needs
+     `replace github.com/divbast/<repository> => ../` there, and
+     Seerr's `renovate.json` rule for `go.mod`, which keeps `test/go.mod`
+     tidy after a Go update of the root module;
    - the justfile's `APP`, from which `IMAGE`, `ARCHIVE` and `PUBLISHED`
      follow;
    - the Containerfile: `TEMPLATE_VERSION`, renamed `<APP>_VERSION` and set
@@ -778,13 +803,19 @@ the last one and before its own daily slot.
   it verifies that layer's.
 - `just test` builds, then runs the acceptance suite against the image,
   under `ENGINE`, docker unless it says podman.
+- The Go code is three modules. The root module is the app's own code
+  and the layers', and needs nothing from divbast/ci. `test`, the
+  acceptance suite, and `layers/python/test`, the Python layer's import
+  test, import divbast/ci's harness from `.ci`. An app made from the
+  template has the first two.
 - `just lint` runs every lint gate, and needs a running Docker daemon, for
   `docker build --check`, logged in to dhi.io for the .NET, Python and
   Node layers' images, which it reads and, for the .NET layer, runs; and
   the network, since `app-lint` checks the Python layer's project
   against upstream's requirements files, and `node-lint` the Node
   layer's pnpm pin against the npm registry. `python-lint` runs ruff
-  and ty over the layer's demo, and `node-lint` the Node layer's Go
+  and ty over the layer's demo, and the Go gates over its import test's
+  module, and `node-lint` the Node layer's Go
   tests, ShellCheck and shfmt over its check scripts, hadolint and
   `docker build --check`.
 - `just ci` runs every gate, the scan included. Run it before committing.
