@@ -254,10 +254,8 @@ The pull requests Renovate opens here are:
   else in the template.
 - A release of divbast/ci arrives as one pull request that moves every
   workflow's pin of it together, and runs `go -C test mod tidy`, so the
-  test module follows ci's harness. Nothing does that for
-  `layers/python/test/go.mod`: a release that raises ci's `go` line fails
-  `python-lint` until `go -C layers/python/test mod tidy` is run and
-  committed by hand.
+  test module follows ci's harness, and the same in
+  `layers/python/test`.
 - The toolchain in `mise.toml` and PHPStan in `layers/php/composer.lock`
   move by pull requests of their own.
 - The Python and Node layers' pins move by the app preset's rules for
@@ -331,7 +329,7 @@ renamed for you. Then, in this order:
    does `cmd/divbast-ci-checkout`, which it runs: it keeps `test/go.mod`
    tidy. The first three, the Python layer's, go, and so does what the
    divbast/ci rule has of that layer's: the `divbast-pins`
-   command, the `layers/python/` paths in `fileFilters`, and `python` and
+   and `go -C layers/python/test mod tidy` commands, the `layers/python/` paths in `fileFilters`, and `python` and
    `uv` in `installTools`. A Python app keeps some of these at its root, as
    its steps say. The descriptions follow.
    With `layers/` goes the lint and verification of each layer

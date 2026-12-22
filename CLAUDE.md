@@ -699,10 +699,8 @@ Once in place, these hold of it, and of Seerr:
   checkout in `.ci`. Code that imports divbast/ci goes in one of those two.
   `renovate.json` lists both in `ignorePaths` (the presets' list
   restated), and after each move of ci's pin runs
-  `go run ./cmd/divbast-ci-checkout`, then `go -C test mod tidy`; so every
-  app keeps `cmd/divbast-ci-checkout`.
-  ci's Renovate allows no such command for `layers/python/test`, whose
-  `go` line is raised by hand when ci's is. ci's `go-lint`, `go-test` and
+  `go run ./cmd/divbast-ci-checkout`, then `go mod tidy` in each; so every
+  app keeps `cmd/divbast-ci-checkout`. ci's `go-lint`, `go-test` and
   `acceptance` cover the root and `test/`, and `python-lint` runs the same
   gates in `layers/python/test`
 - **Go is modern and idiomatic, and linted strictly**, under ci's
