@@ -44,7 +44,7 @@ FROM ${RUNTIME_IMAGE} AS runtime
 # target's, only package/pnpm is unpacked, to /opt/pnpm/pnpm. The image
 # has no gzip, so Node's own zlib unpacks it for tar. An app's own
 # scripts may run pnpm by name, so /usr/local/bin/pnpm links to it.
-FROM dhi.io/node:26.15.1-debian13-dev@sha256:ccd41e196d97e7240b33b7c1cb99ffa239da64172c71170637927d558893725f AS toolchain
+FROM dhi.io/node:26.15.1-debian13-dev@sha256:1b6b65bfaa2c51adda5bb7d5b0e3eeab794a04c8816185df741363488f2b4c90 AS toolchain
 ARG TARGETARCH
 ARG PNPM_VERSION
 ARG PNPM_SHA512_AMD64
