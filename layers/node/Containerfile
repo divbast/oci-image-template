@@ -30,7 +30,7 @@ ARG PNPM_SHA512_ARM64=dd28802b2e83e3e16cee3cb7c4d21d2f56edd4083d0c3f0ae451818445
 # pull request, and build/containerfile_test.go fails if they differ. CI
 # verifies its signature by Docker before anything is built, as it does
 # every stage's image below.
-ARG RUNTIME_IMAGE=dhi.io/node:26.15.1-debian13@sha256:36e01f29ccf1f42c2d7bd6083ac8ba0cc1df5b00bd3f48ffd23c7dcc68f24f2c
+ARG RUNTIME_IMAGE=dhi.io/node:26.15.1-debian13@sha256:947aa3cc5fa72a65588eeb32e4122e3fc87a9006905cc5dcd9f677a7fdac6456
 
 FROM ${RUNTIME_IMAGE} AS runtime
 
@@ -44,7 +44,7 @@ FROM ${RUNTIME_IMAGE} AS runtime
 # target's, only package/pnpm is unpacked, to /opt/pnpm/pnpm. The image
 # has no gzip, so Node's own zlib unpacks it for tar. An app's own
 # scripts may run pnpm by name, so /usr/local/bin/pnpm links to it.
-FROM dhi.io/node:26.15.1-debian13-dev@sha256:9032aa1d4b7caaa66d1f5052c2cda64ab16b4cf8d93dd85a21819da13670c0e9 AS toolchain
+FROM dhi.io/node:26.15.1-debian13-dev@sha256:4aeed04807df4abdb10e1948b253c7235f4837db468f1abd4e009801fa93d5fe AS toolchain
 ARG TARGETARCH
 ARG PNPM_VERSION
 ARG PNPM_SHA512_AMD64
