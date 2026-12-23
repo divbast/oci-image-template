@@ -6,7 +6,6 @@ package server_test
 import (
 	"bytes"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -52,19 +51,9 @@ func answering(t *testing.T, status int, body string) string {
 	return s.URL
 }
 
-// closedURL is a URL nothing listens on.
-func closedURL(t *testing.T) string {
-	t.Helper()
-	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := ln.Addr().String()
-	if err := ln.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return "http://" + addr + "/"
-}
+// closedURL is a URL nothing listens on. Port 1 is never handed out as a
+// free port, so a connection to it is refused.
+const closedURL = "http://127.0.0.1:1/"
 
 func TestProbe(t *testing.T) {
 	t.Parallel()
@@ -90,7 +79,7 @@ func TestProbe(t *testing.T) {
 			wantCode: 1, wantStderrLines: []string{"healthz: GET /healthz answered 503, want 200"},
 		},
 		{
-			name: "both-unreachable", appURL: closedURL(t), health: closedURL(t),
+			name: "both-unreachable", appURL: closedURL, health: closedURL,
 			wantCode: 1, wantStderrLines: []string{"healthz: ", "page: "},
 		},
 	}
