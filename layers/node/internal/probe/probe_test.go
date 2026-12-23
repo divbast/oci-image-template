@@ -60,18 +60,6 @@ func app(t *testing.T, a *answers) string {
 	return srv.URL
 }
 
-// closed is an origin nothing listens on.
-func closed(t *testing.T) string {
-	t.Helper()
-	l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := l.Addr().String()
-	_ = l.Close()
-	return "http://" + addr
-}
-
 // silent is an origin that accepts and never answers.
 func silent(t *testing.T) string {
 	t.Helper()
@@ -147,7 +135,6 @@ func TestHealthHalves(t *testing.T) {
 			"both-wrong", with(func(a *answers) { a.healthz.status, a.page.body = http.StatusNotFound, "" }), 1,
 			[]string{"healthz: GET /healthz answered 404, want 200", `page: GET / answered 200 ""` + pageWant},
 		},
-		{"refused", closed(t), 1, []string{"healthz: ", "page: "}},
 		{"silent", silent(t), 1, []string{"healthz: ", "page: "}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

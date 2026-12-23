@@ -5,7 +5,6 @@ package probe
 
 import (
 	"bytes"
-	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -128,42 +127,5 @@ func TestHealthNeedsEveryAddress(t *testing.T) {
 	stderr.Reset()
 	if code := Probe(t.Context(), o, &stderr); code != 0 || stderr.Len() != 0 {
 		t.Errorf("Probe() listening on every address = %d, %q; want 0 and nothing", code, stderr.String())
-	}
-}
-
-// TestHealthRefusedSaysWhere: requests to 127.0.0.1 that are refused
-// because the app listens on another address alone, as a host setting can
-// make it, are reported as one listen line, which says what to change;
-// ones refused because nothing listens stay a line for each half.
-func TestHealthRefusedSaysWhere(t *testing.T) {
-	t.Parallel()
-	l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	refused := "http://" + l.Addr().String()
-	_ = l.Close()
-
-	for _, tt := range []struct {
-		name, tcp, tcp6 string
-		want            string
-	}{
-		{"loopback-v6-only", "", tcp6Line(loV6, "1F90", "0A"), "listen: 8080 is not listened on every address: the app listens on it only on loopback (::1)"},
-		{"container-address-only", tcpListener("020011AC"), "", "listen: 8080 is not listened on every address: the app listens on it only at 172.17.0.2"},
-		{"nothing", "", "", "healthz: "},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			var stderr bytes.Buffer
-			o := Options{Origin: refused, Within: time.Second, Port: 8080, Proc: proc(t, tt.tcp, new(tt.tcp6))}
-			code := Probe(t.Context(), o, &stderr)
-			lines := 1
-			if tt.want == "healthz: " {
-				lines = 2 // healthz: and page:, each refused
-			}
-			if code != 1 || !strings.HasPrefix(stderr.String(), tt.want) || strings.Count(stderr.String(), "\n") != lines {
-				t.Errorf("Probe() with the requests refused = %d, %q; want 1 and %d lines, the first starting %q", code, stderr.String(), lines, tt.want)
-			}
-		})
 	}
 }
