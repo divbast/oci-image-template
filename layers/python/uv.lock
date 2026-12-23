@@ -2,10 +2,10 @@ version = 1
 revision = 5
 requires-python = "==3.15.*"
 resolution-markers = [
-    "platform_python_implementation == 'CPython' and sys_platform == 'linux'",
+    "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and platform_python_implementation == 'CPython' and sys_platform == 'linux'",
 ]
 supported-markers = [
-    "platform_python_implementation == 'CPython' and sys_platform == 'linux'",
+    "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and platform_python_implementation == 'CPython' and sys_platform == 'linux'",
 ]
 
 [[package]]
