@@ -71,15 +71,12 @@
         {"package": "libsframe1=2.44-3+deb13u0+dhi10", "sha256": "e07fca5211a1dcf9018b4586615df8d81c39a8d144bb50fbb0dee24f5e9db87b"},
         {"package": "libssh2-1t64=1.11.1-1+deb13u2+dhi0", "sha256": "f4bd2ff61b3d5abcc087104d1c07af5b674f9e7417030734e171234158d3217c"},
         {"package": "libssl-dev=3.5.10-1~deb13u1+dhi1", "sha256": "08de17d78ee8e3046c89710a9c496bef8532f8b7e64dd49c3ceb0bf7134a626b"},
-        {"package": "libssl3t64=3.5.10-1~deb13u1+dhi1", "sha256": "93dae5fd61d37727862258e848e13e893165d1f1757a2e48c1a4a0054753ae18"},
         {"package": "libstdc++-14-dev=14.2.0-19+deb13u0+dhi9", "sha256": "71c3c7c42f08be278d26ed9c607fce93f03d89805627e2c6f13257825550fe39"},
         {"package": "libtasn1-6=4.20.0-2+deb13u1+dhi0", "sha256": "c7c5dad1e8ab382d915761972306dfa4fea167d6010d6dc15bdc9b4e3207cede"},
         {"package": "libtsan2=14.2.0-19+deb13u0+dhi9", "sha256": "bd82bcdfddf155c858fcaaa38ec9b3a77b7dcbf655531bd3fba6219ff3352a12"},
         {"package": "libubsan1=14.2.0-19+deb13u0+dhi9", "sha256": "211ef90238c2b82e3362b10ffd70926bb0f65758fc78719dff89285239554cc6"},
         {"package": "libunistring5=1.3-2+deb13u0+dhi1", "sha256": "656d5a791d433cd5c371e57c14a2734416b148e27053a2ea31a3a87c63324126"},
         {"package": "make=4.4.1-2+deb13u0+dhi1", "sha256": "e8d472275c2bb38314c4e2eb18e82c0dbfdd57573a4a28bf3bcedf2137a5b8b0"},
-        {"package": "openssl-provider-legacy=3.5.10-1~deb13u1+dhi1", "sha256": "5868f48de7f228a54e6144a276b183fac6fe5a188c553d9ebc4eeb94c95e76fc"},
-        {"package": "openssl=3.5.10-1~deb13u1+dhi1", "sha256": "fbe4930363f127ec73d4fafd14a8bff3814eb082bf7b19fd5acb465129bb67e1"},
         {"package": "perl-modules-5.40=5.40.1-6+deb13u1+dhi6", "sha256": "0593814f0a3083bf6f01c5a0434abe43592c3c0019773422c1862d58f117290a"},
         {"package": "perl=5.40.1-6+deb13u1+dhi6", "sha256": "e75a0c2359c291318036a8a9cf2052b5fa3ea4b0bf7a84f8dc8ac9f303bf2b92"},
         {"package": "pinentry-curses=1.3.1-2+deb13u0+dhi3", "sha256": "f2bb7a1c69e823d175f887f1d5ded19f463bfdc417c6c9b511cd44449c9dc773"},
@@ -155,15 +152,12 @@
         {"package": "libsframe1=2.44-3+deb13u0+dhi10", "sha256": "c3e3ae821d63ef09ca69d84cc37c92eb5a0c0b42c50bc6c15711fb6035838923"},
         {"package": "libssh2-1t64=1.11.1-1+deb13u2+dhi0", "sha256": "60da26f87beb0fd4e01a968ec545ec72456ca65b0ffe85cde6d9a07650971a6a"},
         {"package": "libssl-dev=3.5.10-1~deb13u1+dhi1", "sha256": "1292f8629de36d75f38f03fae6c09097842bec9b8ed33e74cc25a2218a62ce81"},
-        {"package": "libssl3t64=3.5.10-1~deb13u1+dhi1", "sha256": "dca962d3725c4b0b968b79167ad3a1d3b0f5f8ac52d877f97f038da8603b008a"},
         {"package": "libstdc++-14-dev=14.2.0-19+deb13u0+dhi9", "sha256": "cba0b05e9ccfbcbf67528d6b513198c64c1889275d99603b9da96c24667d07d6"},
         {"package": "libtasn1-6=4.20.0-2+deb13u1+dhi0", "sha256": "e793e340cb811edac44e0295cc1c9162753d3344f5367ce53603a6d549a02e68"},
         {"package": "libtsan2=14.2.0-19+deb13u0+dhi9", "sha256": "88008e780d2cbb54529c5f6906ae9183efaa5b5100790d8a9ee029027c72bf87"},
         {"package": "libubsan1=14.2.0-19+deb13u0+dhi9", "sha256": "1cb4321bcf28f81b5c6a1a6a04819bf91f4c7f315c7644433ed7001b6a393528"},
         {"package": "libunistring5=1.3-2+deb13u0+dhi1", "sha256": "b18a3dfb82b020bfe36a74148a915649f52d0538b075dca8546bc6499330b227"},
         {"package": "make=4.4.1-2+deb13u0+dhi1", "sha256": "ebf4dff5dedf0e77eecc26a5d98be15232f058f237fa0138d32134e47fc5cc36"},
-        {"package": "openssl-provider-legacy=3.5.10-1~deb13u1+dhi1", "sha256": "3b213d8e81a40d74737671f06b0c74e9c20b08a7dc694a347b64499a8d33c627"},
-        {"package": "openssl=3.5.10-1~deb13u1+dhi1", "sha256": "c40e8d574fc7e850df00872086d85992d408541f7d36d59d08792634f9212dd4"},
         {"package": "perl-modules-5.40=5.40.1-6+deb13u1+dhi6", "sha256": "0593814f0a3083bf6f01c5a0434abe43592c3c0019773422c1862d58f117290a"},
         {"package": "perl=5.40.1-6+deb13u1+dhi6", "sha256": "c2ac9509af3a491c185cb999a61180b75f98de06353dedb6d41fdf708320f0c9"},
         {"package": "pinentry-curses=1.3.1-2+deb13u0+dhi3", "sha256": "c4c2b1db7f913ac4a7a07c23738630b35fd94adfd17f6524e90661adada8181f"},
@@ -171,7 +165,7 @@
         {"package": "pkgconf=1.8.1-4+deb13u0+dhi1", "sha256": "6119a72a67281bd265b24c516ec2ff929625fa8681ef34a1bc00da5485727062"},
         {"package": "rustc=1.100.1-3", "sha256": "8802e61aa0d50dfcfac8d0f10840a96015a95a73a1f7392ebb8f4fe9e3ddea0c"}
       ],
-      "inputs": "sha256:0f69f4a3449f212b9d094f0739b6b5b310821cacd2b7d1c448672fadc0686702"
+      "inputs": "sha256:d6fbdd57e19f09e4253968b12ab138294cef05134503d405dab0e6aa8c16e5a9"
     }
   }
 }
