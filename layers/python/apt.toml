@@ -25,11 +25,11 @@ date = "20261224000000"
 # the Python packages' files. Python's headers come with the image.
 [[stage]]
 name = "toolchain"
-image = "dhi.io/python:3.15.3-debian13-dev@sha256:c0c1dc5b757e6f68a6df60dd0da2d74b2dd295e21621ab075a6f413fa61febcd"
+image = "dhi.io/python:3.15.3-debian13-dev@sha256:83d89f3d6cb217f2d5183c8a759cc7d28248a7433379ff9be9b4891394cc53bf"
 kind = "install"
 packages = [
   "binutils=2.44-3+deb13u0+dhi10",
-  "cargo=1.100.1-3",
+  "cargo=1.101.0-0",
   "curl=8.14.1-2+deb13u7+dhi5",
   "g++=4:14.2.0-1+deb13u0+dhi0",
   "gcc=4:14.2.0-1+deb13u0+dhi0",
@@ -41,5 +41,5 @@ packages = [
   "libssl-dev=3.5.10-1~deb13u1+dhi1",
   "make=4.4.1-2+deb13u0+dhi1",
   "pkgconf=1.8.1-4+deb13u0+dhi1",
-  "rustc=1.100.1-3",
+  "rustc=1.101.0-0",
 ]
