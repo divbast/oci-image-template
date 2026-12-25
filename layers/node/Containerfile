@@ -304,7 +304,7 @@ RUN --network=none chown -R -h 0:0 /check/app; \
 # HEALTHCHECK's probe. Static, on the standard library alone, from Docker
 # Hardened Images' Go, by digest. It carries the app's version. Only the
 # binary, and /config, empty, leave this stage.
-FROM dhi.io/golang:1.27.5-debian13-dev@sha256:fa539d1bf5063c6ca08945721ae62bc89f1d385445cc5b26e778a5fded932499 AS probe
+FROM dhi.io/golang:1.27.5-debian13-dev@sha256:d6297847c2090ed587eb7f43e24042501d2cd30bf2b246bd4be7abec81d1e709 AS probe
 ARG TEMPLATE_VERSION
 WORKDIR /src
 # The root module needs nothing from divbast/ci: the acceptance suite,
