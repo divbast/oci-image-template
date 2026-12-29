@@ -22,7 +22,7 @@ ARG TEMPLATE_VERSION=0.2.0
 ARG RUNTIME_IMAGE=dhi.io/aspnetcore:11.0.1-debian13@sha256:26a1db091aed868a69accfecf15c0fb09525d7970e4bceedd3e572315f2fd40d
 
 # The backend, framework-dependent for this stage's own architecture.
-FROM dhi.io/dotnet:11.0.101-sdk-debian13@sha256:b8c2ffa2275961a9ac7b2352dbb1260d627f0f2eb4178912e79a273ba540b53c AS backend
+FROM dhi.io/dotnet:11.0.101-sdk-debian13@sha256:7722d015ae8a1becc114eb0f7b8d42577bb66940413b6b949efdcaf354ce3473 AS backend
 # RUNTIME_IMAGE with no default of its own takes the one above, which the
 # runtime stage is built FROM, for the check after publish
 ARG TEMPLATE_VERSION RUNTIME_IMAGE TARGETARCH
@@ -80,7 +80,7 @@ RUN --network=none dotnet publish Template/Template.csproj -c Release -r "$(</tm
 RUN /tmp/runtime-major.sh /out/bin "${RUNTIME_IMAGE}"
 
 # The image's health probe, static and on the standard library alone.
-FROM dhi.io/golang:1.27.5-debian13-dev@sha256:749cdb355631e632ae7b5eb1fb884a61351a6eec43528bfd742858c9cda1535d AS probe
+FROM dhi.io/golang:1.27.5-debian13-dev@sha256:6b1a8d6430a6e702d88c6f5b14a4a075e42238424c9deed02e7ac349614f2761 AS probe
 ARG TEMPLATE_VERSION
 WORKDIR /src
 # The root module needs nothing from divbast/ci: the acceptance suite,
