@@ -19,10 +19,10 @@ ARG TEMPLATE_VERSION=0.2.0
 # Dashboard; patches and rebuilds move on their own. CI verifies its
 # signature by Docker before anything is built, as it does every stage's
 # image below.
-ARG RUNTIME_IMAGE=dhi.io/aspnetcore:11.0.1-debian13@sha256:26a1db091aed868a69accfecf15c0fb09525d7970e4bceedd3e572315f2fd40d
+ARG RUNTIME_IMAGE=dhi.io/aspnetcore:11.0.1-debian13@sha256:4454e3ad9c1a28a9786e60a9993e86ce372867bba535e2c6fc0a0bb43b9074ba
 
 # The backend, framework-dependent for this stage's own architecture.
-FROM dhi.io/dotnet:11.0.101-sdk-debian13@sha256:7722d015ae8a1becc114eb0f7b8d42577bb66940413b6b949efdcaf354ce3473 AS backend
+FROM dhi.io/dotnet:11.0.101-sdk-debian13@sha256:123e8db8fbd471ac6c26ff50dc71295e5dd22e8761890dd9af9555590e2773d2 AS backend
 # RUNTIME_IMAGE with no default of its own takes the one above, which the
 # runtime stage is built FROM, for the check after publish
 ARG TEMPLATE_VERSION RUNTIME_IMAGE TARGETARCH
