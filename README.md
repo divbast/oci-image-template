@@ -66,7 +66,7 @@ probe is a static Go binary on the standard library, built in their Go
 image. All three are pinned by digest, and CI checks Docker's signature
 on each before the lint reads any of them.
 
-The Node layer runs a Node app on Docker Hardened Images' Node 22
+The Node layer runs a Node app on Docker Hardened Images' Node
 runtime, which holds Node and no shell or package manager, with its
 dependencies installed in their Node `-dev` image by the pnpm its
 `package.json` names, pinned by version and by the registry's sha512:
@@ -549,10 +549,12 @@ renamed for you. Then, in this order:
         `/config`, which PID 1 refuses to start without: delete the
         `healthPort` constant and `HealthOnly404`, set `HealthPort: 0`
         and `HealthPath: "/healthz"`, and add a `configDir = "/config"`
-        constant and `Mounts`, a new volume from the engine at
-        `configDir` (`e.Volume`, then `harness.Mount{Source: name,
-        Target: configDir, Volume: true}`), in a `configVolume` helper
-        the other tests share. `binary` becomes PID 1 and the probe,
+        constant and a `configVolume(tb testing.TB, e harness.Engine)`
+        helper the other tests share, which returns a new volume from the
+        engine at `configDir` (`e.Volume`, then `harness.Mount{Source:
+        name, Target: configDir, Volume: true}`). `Mounts` is a function,
+        `func(tb testing.TB) []harness.Mount`, which returns that one
+        mount. `binary` becomes PID 1 and the probe,
         `/usr/local/bin/divbast-template`, which `serverArgv`
         (`[]string{binary, "serve"}`), `Exec` and `healthCmd` run. Their
         comments follow.
@@ -640,8 +642,8 @@ renamed for you. Then, in this order:
      `serverArgv`;
    - a Node app's PID 1 and probe, `cmd/divbast-template` and
      `/usr/local/bin/divbast-template`, as `divbast-<app>`, everywhere
-     it is named: the Containerfile, its messages and
-     `test/acceptance/contract_test.go`;
+     it is named: the Containerfile, its messages, its own tests, which
+     check them, and `test/acceptance/contract_test.go`;
    - `build.yml`'s `version-arg` and `description`;
    - this README and `CLAUDE.md`.
 2. **The crons.** Give `renovate.yml`, `build.yml`'s daily slot and

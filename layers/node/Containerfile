@@ -24,7 +24,7 @@ ARG TEMPLATE_VERSION=0.2.0
 ARG PNPM_VERSION=12.31.0
 ARG PNPM_SHA512_AMD64=15b5e3cc5c56c51c66360783e8cebf6081d0b80fb3dff872be53ea0afadf7bc68dd2f7a4bfe414a7b16bbad230a9dda2aa1392b995901c24ee95174257f433ea
 ARG PNPM_SHA512_ARM64=cec1d7bec4ea30373274e63a0c60f825e36a5890fbe0818f93e5287687d7080a814336b504a9dab66249828af2a8fe8cb299dce3e7087465d2972901e26c1b1e
-# The runtime: Docker Hardened Images' Node 22, with no shell and no
+# The runtime: Docker Hardened Images' Node, with no shell and no
 # package manager. It is the toolchain's Node release, whose headers an
 # app's native modules are built against: Renovate moves the two in one
 # pull request, and build/containerfile_test.go fails if they differ. CI
@@ -34,7 +34,7 @@ ARG RUNTIME_IMAGE=dhi.io/node:26.15.1-debian13@sha256:2793c73455a6213b1df9d4c665
 
 FROM ${RUNTIME_IMAGE} AS runtime
 
-# The tools every stage below uses, on Docker Hardened Images' Node 22,
+# The tools every stage below uses, on Docker Hardened Images' Node,
 # a release the app's package.json admits in engines.node, which
 # test/packagejson checks. pnpm is its native binary, which needs no
 # Node, from the tarball for the architecture built for: both are
@@ -96,7 +96,7 @@ RUN printf '%s  %s\n' "${PNPM_SHA512_AMD64}" /tmp/pnpm-amd64.tgz "${PNPM_SHA512_
 #   name = "toolchain"
 #   image = "<the toolchain stage's FROM image>"
 #   kind = "install"
-#   match_installed = ["nodejs-22-dev:nodejs-22"]
+#   match_installed = ["nodejs-<major>-dev:nodejs-<major>"]
 #   packages = [
 #     "g++=4:14.2.0-1+deb13u0+dhi0",
 #     "make=4.4.1-2+deb13u0+dhi1",
@@ -106,7 +106,7 @@ RUN printf '%s  %s\n' "${PNPM_SHA512_AMD64}" /tmp/pnpm-amd64.tgz "${PNPM_SHA512_
 #
 # `go -C .ci run ./cmd/divbast-apt-lock -C ..`, with DHI_USERNAME and
 # DHI_TOKEN set, writes apt.lock.json, and the org preset's Renovate rules
-# move both from there. A new Node major renames the two nodejs-22
+# move both from there. A new Node major renames the two nodejs
 # packages with the images.
 #ARG TARGETARCH
 ## divbast-ci is the named build context ci's builds pass, which hadolint cannot know
