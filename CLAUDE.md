@@ -571,7 +571,9 @@ Once in place, these hold of it, and of Seerr:
   `go.mod`. At step 0 an app deletes the first three and keeps the fourth,
   less what is the Python layer's; a Python app carries the second, third
   and fourth at its root with `-C ..`. A Node app alone keeps the fifth,
-  and the fourth's `go mod tidy` of the root module.
+  and the fourth's `go mod tidy` of the root module. An app whose suite
+  imports the root module has a rule for the root `go.mod` too, step 1's,
+  which keeps `test/go.mod` tidy.
   Every app adds its upstream's manager and rule there
 - **divbast/infra** holds the org's settings, this repository's rulesets
   and its template flag, the `divbast-renovate` App, the `renovate`
