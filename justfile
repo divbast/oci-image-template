@@ -123,7 +123,7 @@ node-lint:
     shellcheck layers/node/build/*.sh layers/node/build/testdata/runtime/stubs/*.sh
     shfmt -d layers/node/build
     hadolint layers/node/Containerfile
-    docker build --check -f layers/node/Containerfile layers/node
+    docker build --check --build-context divbast-ci=.ci -f layers/node/Containerfile layers/node
     go run ./layers/node/cmd/divbast-pins -C layers/node -check
 
 # Every gate. Run before committing

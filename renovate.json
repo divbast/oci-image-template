@@ -40,14 +40,26 @@
       }
     },
     {
-      "description": "divbast-pins comes from divbast/ci at the commit the workflows pin, so a new release of ci can change what it writes. The pull request that moves ci's pins runs it too, so the Python layer's generated files follow ci in the same pull request rather than failing app-lint's divbast-pins -check after it. Its fileFilters are those of the two rules above that run it. The test module, and the Python layer's import test's, build on ci's harness from .ci, so a new release of ci can need a newer Go or modules of its own there: go mod tidy, last, writes them to each one's go.mod and go.sum, which ci's Renovate allows too. README.md's step 0 keeps this rule in every app, for the test module, and says what of the Python layer's an app drops from it.",
+      "description": "divbast-pins comes from divbast/ci at the commit the workflows pin, so a new release of ci can change what it writes. The pull request that moves ci's pins runs it too, so the Python layer's generated files follow ci in the same pull request rather than failing app-lint's divbast-pins -check after it. Its fileFilters are those of the two rules above that run it, and the go.mod and go.sum of the three Go modules. The test module, and the Python layer's import test's, build on ci's harness from .ci, and the root module imports ci's package supervise from there, for a Node app's PID 1, so a new release of ci can need a newer Go or modules of its own in each: go mod tidy, right after the checkout for the root module and last for the other two, writes them to each one's go.mod and go.sum, which ci's Renovate allows too. README.md's step 0 keeps this rule in every app, for the test module, and says what an app drops from it: what is the Python layer's, and, in any app but a Node one, what is the root module's.",
       "matchManagers": ["github-actions"],
       "matchPackageNames": ["divbast/ci"],
       "postUpgradeTasks": {
-        "commands": ["go run ./cmd/divbast-ci-checkout", "go -C .ci run ./cmd/divbast-pins -C ../layers/python", "go -C layers/python/test mod tidy", "go -C test mod tidy"],
-        "fileFilters": ["layers/python/pyproject.toml", "layers/python/uv.lock", "layers/python/ty.toml", "layers/python/ruff.toml", "layers/python/test/go.mod", "layers/python/test/go.sum", "test/go.mod", "test/go.sum"],
+        "commands": ["go run ./cmd/divbast-ci-checkout", "go mod tidy", "go -C .ci run ./cmd/divbast-pins -C ../layers/python", "go -C layers/python/test mod tidy", "go -C test mod tidy"],
+        "fileFilters": ["go.mod", "go.sum", "layers/python/pyproject.toml", "layers/python/uv.lock", "layers/python/ty.toml", "layers/python/ruff.toml", "layers/python/test/go.mod", "layers/python/test/go.sum", "test/go.mod", "test/go.sum"],
         "executionMode": "branch",
         "installTools": { "golang": {}, "python": {}, "uv": {} }
+      }
+    },
+    {
+      "description": "The root module imports divbast/ci's package supervise from .ci, for a Node app's PID 1, and Renovate's clone has no .ci. So after an update to the root go.mod, today a new Go minor on its go line, go run ./cmd/divbast-ci-checkout puts divbast/ci at its pinned commit into .ci, then go mod tidy leaves go.mod and go.sum as just go-lint wants them. ci's Renovate allows both, and the pull request commits what they write. The test module does not import the root module, so nothing here moves it. A major is left out: the code still imports the old major's path, so go mod tidy would undo the update, and a person makes it. There is no go.sum, so Renovate runs no go get or go mod tidy of its own, which would fail without .ci; if a module ever adds one, a rule must set skipArtifactsUpdate, as divbast/ci's README says. README.md's step 0 keeps this rule in a Node app alone.",
+      "matchManagers": ["gomod"],
+      "matchFileNames": ["go.mod"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "postUpgradeTasks": {
+        "commands": ["go run ./cmd/divbast-ci-checkout", "go mod tidy"],
+        "fileFilters": ["go.mod", "go.sum"],
+        "executionMode": "branch",
+        "installTools": { "golang": {} }
       }
     }
   ]

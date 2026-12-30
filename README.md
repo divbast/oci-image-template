@@ -74,11 +74,11 @@ fetched by the lockfile's hashes, then installed with no network and no
 install script run. Native modules, which the demo has none of, are
 built there from source against the image's own Node headers, by blocks
 the Containerfile keeps commented until an app enables them. PID 1 is a
-static Go binary on the standard library, `divbast-template`, built in
-their Go image: it checks the `/config` volume, runs Node, passes a stop
-on to it, and is the health probe. All three images are pinned by
-digest, and CI checks Docker's signature on each before the lint reads
-any of them.
+static Go binary, `divbast-template`, on the standard library and
+divbast/ci's package `supervise`, built in their Go image: it checks the
+`/config` volume, runs Node, passes a stop on to it, and is the health
+probe. All three images are pinned by digest, and CI checks Docker's
+signature on each before the lint reads any of them.
 
 ## Container Features
 
@@ -211,12 +211,14 @@ fails the publish job anywhere else.
 ## Dependency updates
 
 Every input the Containerfile names is pinned by digest: the `golang`
-builder and the distroless runtime. The app is the standard library alone,
-so the root `go.mod` requires nothing. divbast/ci's harness, which the
-tests import, is required by `test/go.mod` and `layers/python/test/go.mod`
-alone, from the checkout in `.ci`, so Renovate, which has none, ignores
-those two and updates the root module. The PHP layer's fragment pins the
-FrankenPHP binary by the digest of `ghcr.io/divbast/frankenphp:baikal`,
+builder and the distroless runtime. The app is the standard library alone.
+The root `go.mod` requires divbast/ci and nothing else, for its package
+`supervise`, which the Node layer's PID 1 imports; `test/go.mod` and
+`layers/python/test/go.mod` require it for its harness, which the tests
+import. All three take it from the checkout in `.ci`, which Renovate's
+clone lacks: Renovate ignores the last two, and updates the root module.
+The PHP layer's fragment pins the FrankenPHP binary by the digest of
+`ghcr.io/divbast/frankenphp:baikal`,
 and the .NET, Python and Node layers' Containerfiles their Docker Hardened
 Images by tag and digest; the Node layer's pnpm is pinned by version and
 sha512, which `divbast-pins` writes from the demo's `package.json`. The
@@ -232,9 +234,9 @@ A pin only moves through a pull request, and
 of its branches and when the Dependency Dashboard issue is edited, from
 `.github/workflows/renovate.yml`, as the divbast org's `divbast-renovate`
 GitHub App. Its settings are divbast/renovate-config's shared presets, and
-`renovate.json` adds four rules to them, for the Python layer's apt lock
-and its generated files; the one for divbast/ci's pins also keeps
-`test/go.mod` tidy.
+`renovate.json` adds five rules to them: four for the Python layer's apt
+lock and its generated files, of which the one for divbast/ci's pins also
+keeps each `go.mod` tidy, and one for the root `go.mod`.
 The pull requests Renovate opens here are:
 
 - A new Go release, as a `golang` image, arrives as a pull request that
@@ -253,9 +255,12 @@ The pull requests Renovate opens here are:
   and its target framework follows its SDK, so a .NET major moves nothing
   else in the template.
 - A release of divbast/ci arrives as one pull request that moves every
-  workflow's pin of it together, and runs `go -C test mod tidy`, so the
-  test module follows ci's harness, and the same in
-  `layers/python/test`.
+  workflow's pin of it together, and runs `go mod tidy` in the root
+  module, which follows ci's `supervise`, and in `test` and
+  `layers/python/test`, which follow its harness.
+- A new Go minor on the root `go.mod`'s `go` line arrives as a pull
+  request that runs `go run ./cmd/divbast-ci-checkout`, then `go mod tidy`,
+  which needs the `.ci` that command makes.
 - The toolchain in `mise.toml` and PHPStan in `layers/php/composer.lock`
   move by pull requests of their own.
 - The Python and Node layers' pins move by the app preset's rules for
@@ -326,13 +331,24 @@ renamed for you. Then, in this order:
    `.dockerignore`'s `layers/` line goes too, with its comment. In
    `renovate.json`, `ignorePaths` keeps `test/go.mod`, the acceptance
    suite's own module, and drops `layers/python/test/go.mod`. Of its
-   `packageRules`, the last, for divbast/ci, stays in every app, and so
+   `packageRules`, the fourth, for divbast/ci, stays in every app, and so
    does `cmd/divbast-ci-checkout`, which it runs: it keeps `test/go.mod`
    tidy. The first three, the Python layer's, go, and so does what the
    divbast/ci rule has of that layer's: the `divbast-pins`
    and `go -C layers/python/test mod tidy` commands, the `layers/python/` paths in `fileFilters`, and `python` and
    `uv` in `installTools`. A Python app keeps some of these at its root, as
-   its steps say. The descriptions follow.
+   its steps say.
+   Only a Node app's root module imports divbast/ci, for its PID 1. So a
+   Node app keeps `go.mod` as it is, the fifth rule, for the root
+   `go.mod`, and the `go mod tidy` command, `go.mod` and `go.sum` of the
+   divbast/ci rule. Any other app deletes all of these: from `go.mod`, the
+   `require` and `replace` lines for divbast/ci, with the comment between
+   them, by hand, since `go mod tidy` leaves the `replace` line and no lint
+   fails on it; from `renovate.json`, the fifth rule, and from the
+   divbast/ci rule the `go mod tidy` command, not `go -C test mod tidy`,
+   and `go.mod` and `go.sum` in `fileFilters`, not `test/go.mod` and
+   `test/go.sum`. The descriptions follow, and so does what this README
+   and `CLAUDE.md` say of the root module.
    With `layers/` goes the lint and verification of each layer
    the app does not move. The
    .NET layer's are the justfile's `dotnet-lint` recipe and the three
@@ -591,9 +607,12 @@ renamed for you. Then, in this order:
      import of it, in `cmd/` and `internal/` and their tests, of which a
      PHP app has none; and `test/go.mod`'s, the same with `/test` after
      it. A suite that imports the root module also needs
-     `replace github.com/divbast/<repository> => ../` there, and
-     Seerr's `renovate.json` rule for `go.mod`, which keeps `test/go.mod`
-     tidy after a Go update of the root module;
+     `replace github.com/divbast/<repository> => ../` there, and Seerr's
+     `renovate.json` rule for the root `go.mod`, which also keeps
+     `test/go.mod` tidy after a Go update of the root module: in a Node
+     app it replaces the one step 0 kept, and any other app leaves out its
+     `go mod tidy` command, and `go.mod` and `go.sum` in `fileFilters`. The
+     description follows;
    - the justfile's `APP`, from which `IMAGE`, `ARCHIVE` and `PUBLISHED`
      follow;
    - the Containerfile: `TEMPLATE_VERSION`, renamed `<APP>_VERSION` and set
@@ -704,8 +723,10 @@ renamed for you. Then, in this order:
    `app/`, which its fetch stage replaced at step 4; names its entry
    point in `cmd/divbast-template/main.go`'s `node` and in `serverArgv`'s
    comment, the files and folders it writes in `/config` in `written`,
-   and what else it reads in the fixed environment and the
-   Containerfile's `ENV`; replaces the probe's two halves with its own;
+   how it stops in `internal/program` (its name in the log, the stop bound
+   and the exit codes that mean a clean stop), and what else it reads in
+   the fixed environment and the Containerfile's `ENV`; replaces the
+   probe's two halves with its own;
    lists in `test/packagejson`'s `builtByApp` the packages its
    `package.json` lets build; and, for native modules, enables the
    Containerfile's three native blocks, as their comments say, naming
@@ -804,10 +825,12 @@ the last one and before its own daily slot.
 - `just test` builds, then runs the acceptance suite against the image,
   under `ENGINE`, docker unless it says podman.
 - The Go code is three modules. The root module is the app's own code
-  and the layers', and needs nothing from divbast/ci. `test`, the
-  acceptance suite, and `layers/python/test`, the Python layer's import
-  test, import divbast/ci's harness from `.ci`. An app made from the
-  template has the first two.
+  and the layers'. Of it, the Node layer's PID 1 alone imports divbast/ci,
+  its package `supervise`, from `.ci`, so that command builds only after
+  `just setup`. `test`, the acceptance suite, and `layers/python/test`,
+  the Python layer's import test, import divbast/ci's harness from `.ci`.
+  An app made from the template has the first two, and the root module of
+  any but a Node app needs nothing from divbast/ci.
 - `just lint` runs every lint gate, and needs a running Docker daemon, for
   `docker build --check`, logged in to dhi.io for the .NET, Python and
   Node layers' images, which it reads and, for the .NET layer, runs; and
