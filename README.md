@@ -227,9 +227,9 @@ Python layer's toolchain installs the Debian packages
 `.deb`'s sha256, and ci's `apt-locked` installs exactly that list.
 
 A pin only moves through a pull request, and
-[Renovate](https://docs.renovatebot.com/) opens those. It runs every
-morning, after every merge to `main`, whenever CI finishes on one of its
-branches and when the Dependency Dashboard issue is edited, from
+[Renovate](https://docs.renovatebot.com/) opens those. It is scheduled every
+6 hours, and runs after every merge to `main`, whenever CI finishes on one
+of its branches and when the Dependency Dashboard issue is edited, from
 `.github/workflows/renovate.yml`, as the divbast org's `divbast-renovate`
 GitHub App. Its settings are divbast/renovate-config's shared presets, and
 `renovate.json` adds four rules to them, for the Python layer's apt lock
@@ -305,7 +305,8 @@ Each green update joins the merge queue of `main`, which tests it on top of
 `main` and merges it with a squash, which GitHub signs, because `main`
 accepts only signed commits. Renovate rebases an open update only when it
 conflicts with `main`. A pull request that fails in the queue is marked red
-until its next commit.
+until its next commit. A scheduled Renovate run rebuilds a failed Renovate
+pull request, up to 3 times in 7 days, and then it waits for a person.
 
 The App, the `renovate` environment holding its key,
 `OCI_IMAGE_TEMPLATE_AUTOMERGE` and this repository's rulesets are all
@@ -763,8 +764,9 @@ renamed for you. Then, in this order:
 
 ### Renovate times
 
-Each divbast repository runs Renovate daily at a time of its own, in UTC,
-so that GitHub's late batches do not start them together. divbast/ci and
+Each divbast repository schedules Renovate every 6 hours at a minute of its
+own, so that GitHub's late batches do not start them together; the table
+gives one of those times for each, in UTC. divbast/ci and
 divbast/renovate-config come first, so that their releases land before the
 others run. A new repository takes a time that is not in the table, after
 the last one and before its own daily slot.
