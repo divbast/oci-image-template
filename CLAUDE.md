@@ -333,8 +333,8 @@ allows, on a new DHI Python, so `pyproject.toml`'s `requires-python`,
 Python, which uv needs, moves in the same "DHI images and packages" pull
 request. Its fourth rule runs them on the pull request that moves
 divbast/ci's pins, so the generated files follow a new divbast-pins in
-that pull request, then `go -C test mod tidy` for the test module
-("Three Go modules" below). A later rule's `postUpgradeTasks` replace an
+that pull request, with a `go mod tidy` for each Go module ("Three Go
+modules" below). A later rule's `postUpgradeTasks` replace an
 earlier one's whole, and the repository's rules come after the presets', so
 these are the tasks those updates run. uv in
 `mise.toml` and the Containerfile's uv image share the group "uv", but
@@ -503,15 +503,20 @@ Once in place, these hold of it, and of Seerr:
   what the build compiled (`check-native`), which for the demo is none;
   `/app` is root's and never written
 - **PID 1 is `divbast-template serve`**, a static Go binary on the
-  standard library, lifted from Seerr's `divbast-seerr`. It refuses a
-  `PORT` other than 8080, and a `/config` that is missing, has nothing
+  standard library and divbast/ci's `supervise`, whose licence,
+  BSD-2-Clause, the image's label names too, whatever the app's own is.
+  It is lifted from Seerr's `divbast-seerr`. It refuses a `PORT` other
+  than 8080, and a `/config` that is missing, has nothing
   mounted, or that it, or any of the entries the app writes there
   (`written`), cannot write, each with one line saying what to do; it
   makes and empties `/config/tmp`, which `TMPDIR` names, and runs
   `/usr/bin/node /app/server.js` as its child, in `/app`. It turns a
   SIGTERM or SIGINT into one SIGTERM to Node, exits 0 on a stop Node
   ends on, kills Node 5 s after it with 137, passes on Node's own code
-  otherwise, and collects every process that ends in the container
+  otherwise, and collects every process that ends in the container.
+  The stop, the kill, the code and the collecting are `supervise`'s;
+  `internal/program` gives it the app's name, stop signal, stop bound and
+  the exit codes that mean a clean stop
 - **One port, 8080, with health beside the page.** `divbast-template
   health` checks `/healthz` answers 200 and `/` exactly the page, and
   that 8080 is listened on every address, from the kernel's socket
@@ -544,6 +549,9 @@ Once in place, these hold of it, and of Seerr:
   - the acceptance `harness` and the `contract` suite, which
     `test/go.mod` requires through `replace github.com/divbast/ci =>
     ../.ci`, and `layers/python/test/go.mod` through its own;
+  - the package `supervise`, which the Node layer's PID 1 is built with,
+    and the root `go.mod` requires through `replace github.com/divbast/ci
+    => ./.ci`;
   - `go/golangci.yml`, the one golangci-lint configuration, and
     `.github/actionlint.yaml`.
 
@@ -555,13 +563,17 @@ Once in place, these hold of it, and of Seerr:
   `ghcr.io/divbast/frankenphp:baikal`, with its pins and the in-build
   checks on them
 - **divbast/renovate-config** holds the presets `renovate.json` extends.
-  `renovate.json` adds four rules of its own, which run the Python
+  `renovate.json` adds five rules of its own. Four run the Python
   layer's apt lock command, and divbast/ci's divbast-pins on the layer's
   pep621 updates and lock file maintenance, on a new DHI Python and on a
-  new divbast/ci; that last one also runs `go -C test mod tidy`. At step
-  0 an app deletes the first three and keeps the last, less what is the
-  Python layer's; a Python app carries the last three at its root with
-  `-C ..`.
+  new divbast/ci; that last one also runs `go mod tidy` in each Go module.
+  The fifth runs it in the root module after an update to the root
+  `go.mod`. At step 0 an app deletes the first three and keeps the fourth,
+  less what is the Python layer's; a Python app carries the second, third
+  and fourth at its root with `-C ..`. A Node app alone keeps the fifth,
+  and the fourth's `go mod tidy` of the root module. An app whose suite
+  imports the root module has a rule for the root `go.mod` too, step 1's,
+  which keeps `test/go.mod` tidy.
   Every app adds its upstream's manager and rule there
 - **divbast/infra** holds the org's settings, this repository's rulesets
   and its template flag, the `divbast-renovate` App, the `renovate`
@@ -694,15 +706,24 @@ Once in place, these hold of it, and of Seerr:
   `Refuses` and the rest) are the harness's too, shared with every divbast
   image. An app gives each thing it serves a test, one topic per file
 - **Three Go modules, two in an app.** The root module is the app's own
-  code, `cmd/divbast-ci-checkout` and the layers' Go code, and **never
-  imports divbast/ci**, so Renovate, whose clone has no `.ci`, can update
-  it. `test/go.mod` is the acceptance suite's, and `layers/python/test/go.mod`
-  the Python layer's import test's; each replaces divbast/ci with the
-  checkout in `.ci`. Code that imports divbast/ci goes in one of those two.
-  `renovate.json` lists both in `ignorePaths` (the presets' list
-  restated), and after each move of ci's pin runs
-  `go run ./cmd/divbast-ci-checkout`, then `go mod tidy` in each; so every
-  app keeps `cmd/divbast-ci-checkout`. ci's `go-lint`, `go-test` and
+  code, `cmd/divbast-ci-checkout` and the layers' Go code. It imports
+  **one package of divbast/ci's, `supervise`**, in the Node layer's
+  `internal/program` alone, and replaces divbast/ci with `./.ci`; the
+  layer's Containerfile copies ci's `go.mod` and `supervise/` there, and
+  nothing else of ci, so any other package of ci's fails a Node app's
+  build. An app made without the Node layer drops both lines from
+  `go.mod`, and its root module imports nothing of ci's.
+  `cmd/divbast-ci-checkout` **never imports divbast/ci**: Renovate, whose
+  clone has no `.ci`, runs it to get one. `test/go.mod` is the acceptance
+  suite's, and `layers/python/test/go.mod` the Python layer's import
+  test's; each replaces divbast/ci with the checkout in `.ci`. All other
+  code that imports divbast/ci goes in one of those two. `renovate.json`
+  lists both in `ignorePaths` (the presets' list restated), and after each
+  move of ci's pin runs `go run ./cmd/divbast-ci-checkout`, then
+  `go mod tidy` in the root module and in each of the two; so every app
+  keeps `cmd/divbast-ci-checkout`. After an update to the root `go.mod`,
+  but a major, which a person makes, it runs the checkout, then
+  `go mod tidy` there. ci's `go-lint`, `go-test` and
   `acceptance` cover the root and `test/`, and `python-lint` runs the same
   gates in `layers/python/test`
 - **Go is modern and idiomatic, and linted strictly**, under ci's

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-// The acceptance suite: the code that imports divbast/ci, in a module of
-// its own, so that the root module, the image's own Go code, needs no
-// checkout of ci to build or update.
+// The acceptance suite, which imports divbast/ci's harness and contract
+// suite, in a module of its own, so that the root module, the image's own
+// Go code, takes at most the package supervise from divbast/ci.
 module github.com/divbast/oci-image-template/test
 
 go 1.27.4

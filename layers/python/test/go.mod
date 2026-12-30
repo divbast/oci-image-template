@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-// The Python layer's import test, which imports divbast/ci, in a module of
-// its own, so that the root module needs no checkout of ci. An app that
-// moves the layer into place deletes this file: the test joins the
-// acceptance suite's module, test/go.mod.
+// The Python layer's import test, which imports divbast/ci's harness, in a
+// module of its own, so that the root module takes only the package
+// supervise from divbast/ci. An app that moves the layer into place
+// deletes this file: the test joins the acceptance suite's module,
+// test/go.mod.
 module github.com/divbast/oci-image-template/layers/python/test
 
 go 1.27.4

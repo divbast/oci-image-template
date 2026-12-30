@@ -13,8 +13,8 @@ ARG RUNTIME_IMAGE=gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823
 FROM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS build
 ARG TEMPLATE_VERSION
 WORKDIR /src
-# The root module needs nothing from divbast/ci: the acceptance suite,
-# which does, is the test module's, which the build never reads
+# The app needs nothing from divbast/ci: the acceptance suite, which
+# does, is the test module's, which the build never reads
 COPY go.mod ./
 COPY cmd/ cmd/
 COPY internal/ internal/

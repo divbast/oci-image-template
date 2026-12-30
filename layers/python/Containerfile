@@ -176,8 +176,8 @@ RUN --network=none python3 -m compileall -q -f -j0 -o 2 --invalidation-mode unch
 FROM dhi.io/golang:1.27.5-debian13-dev@sha256:6d6c36cd73b3d39f751174fc4bb75884085d6c69ab8d2f07be4ec571baa4c3eb AS probe
 ARG TEMPLATE_VERSION
 WORKDIR /src
-# The root module needs nothing from divbast/ci: the acceptance suite,
-# which does, is the test module's, which the build never reads
+# The probe needs nothing from divbast/ci: the acceptance suite, which
+# does, is the test module's, which the build never reads
 COPY go.mod ./
 COPY cmd/divbast-template/ cmd/divbast-template/
 COPY internal/probe/ internal/probe/
