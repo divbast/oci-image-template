@@ -43,7 +43,7 @@ concurrency:
 jobs:
   check:
     name: check
-    uses: divbast/ci/.github/workflows/app-check.yml@ba7cd656fb0310fee22f575427af41d230002980 # v9.49.0
+    uses: divbast/ci/.github/workflows/app-check.yml@1ecdf402f91c23068b9cb13270e2c612dfe2bea2 # v9.50.0
     with:
       # PHPStan over the PHP layer: a Go or .NET app made from the template
       # drops this with layers/php
@@ -97,7 +97,7 @@ jobs:
     name: merge-queue
     needs: [required]
     if: always() && github.event_name == 'merge_group' && needs.required.result == 'failure'
-    uses: divbast/ci/.github/workflows/merge-queue.yml@ba7cd656fb0310fee22f575427af41d230002980 # v9.49.0
+    uses: divbast/ci/.github/workflows/merge-queue.yml@1ecdf402f91c23068b9cb13270e2c612dfe2bea2 # v9.50.0
     permissions:
       statuses: write # set the failing status on the pull request's head commit
       pull-requests: read # read that commit from the pull request number
@@ -109,7 +109,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main'
       && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-    uses: divbast/ci/.github/workflows/app-publish.yml@ba7cd656fb0310fee22f575427af41d230002980 # v9.49.0
+    uses: divbast/ci/.github/workflows/app-publish.yml@1ecdf402f91c23068b9cb13270e2c612dfe2bea2 # v9.50.0
     with:
       image: ghcr.io/divbast/oci-image-template
       version-arg: TEMPLATE_VERSION
