@@ -108,7 +108,8 @@ breaking change.
   answering on 8080
 - **Nothing listens but 8080 and 8081.** The contract suite reads the
   kernel's socket tables and fails on any other TCP port a process in the
-  container listens on, and on any UDP socket one holds
+  container listens on, and on any unconnected UDP socket one holds, which
+  anyone could send to
 - **One process, always, and it stops when told.** The app is the
   ENTRYPOINT, so it is PID 1. Nothing runs before it: it has no state to
   prepare and no environment to read. The kernel drops a signal PID 1 does
