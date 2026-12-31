@@ -806,7 +806,8 @@ the last one and before its own daily slot.
 | calibre | 17:43 | pisati | 17:50 |
 | bazarr | 17:57 | native-tools | 18:04 |
 | seerr | 18:11 | chromium | 18:18 |
-| changedetection | 18:25 | | |
+| changedetection | 18:25 | postgres | 18:32 |
+| invidious | 18:39 | | |
 
 ## Development
 
